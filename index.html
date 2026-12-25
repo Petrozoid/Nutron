@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101a2b"><meta name="description" content="Nutron is a local-first password vault prototype for Windows and mobile. It stores account details, recovery information, links, images, and custom fields in an encrypted vault file you control. You can open the file from your device or cloud storage, and add an extra password layer to individual items.">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="extras.css">
+  <title>Nutron Vault</title>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="#" aria-label="Nutron home"><span class="mark">N</span> Nutron</a><span id="status" class="status">Locked</span></header>
+  <main>
+    <section id="welcome" class="panel welcome">
+      <div class="eyebrow">PRIVATE BY DESIGN</div><h1>Your vault.<br><em>Your file.</em></h1>
+      <p class="lead">Nutron is a local-first password vault prototype for Windows and mobile. It stores account details, recovery information, links, images, and custom fields in an encrypted vault file you control. You can open the file from your device or cloud storage, and add an extra password layer to individual items.</p>
+      <div class="actions"><button id="newVault" class="primary">Create a vault</button><button id="openVault" class="secondary">Open a vault file</button><button id="cloudSetup" class="secondary">Cloud &amp; Box setup</button><input id="fileInput" type="file" accept=".nutron,.stillkey,.json,application/json" hidden></div>
+      <div class="note"><span>▣</span><p>Vault contents are encrypted on this device before they are saved. Keep a backup of your vault file.</p></div>
+    </section>
+    <section id="unlock" class="panel narrow" hidden>
+      <button class="back" id="unlockBack">← Back</button><div class="eyebrow">OPEN VAULT</div><h1>Welcome back.</h1><p class="lead" id="unlockHint">Enter the vault password to decrypt your file.</p>
+      <form id="unlockForm"><label for="masterPassword">Vault password</label><input id="masterPassword" type="password" autocomplete="current-password" required><button class="primary full" type="submit">Unlock vault</button></form>
+      <p class="error" id="unlockError" aria-live="polite"></p>
+    </section>
+    <section id="app" hidden>
+      <div class="apphead"><div><div class="eyebrow">YOUR PRIVATE SPACE</div><h1>Vault <span id="itemCount" class="count">0</span></h1></div><div class="headbuttons"><button id="saveVault" class="secondary">Save file</button><button id="lockVault" class="quiet">Lock</button></div></div>
+      <div class="toolbar"><input id="search" type="search" placeholder="Search vault" aria-label="Search vault"><button id="addItem" class="primary">＋ Add item</button></div>
+      <div id="items" class="items"></div>
+      <div class="footnote">Changes live in memory until you save the vault file.</div>
+    </section>
+  </main>
+  <dialog id="itemDialog"><form id="itemForm" method="dialog"><div class="dialogtop"><div><div class="eyebrow">VAULT ITEM</div><h2 id="dialogTitle">Add an item</h2></div><button type="button" class="iconbutton" id="closeDialog" aria-label="Close">×</button></div>
+    <input id="entryId" type="hidden"><label for="title">Entry title</label><input id="title" maxlength="120" required placeholder="For example, Everyday bank">
+    <div class="twocol"><div><label for="category">Category</label><input id="category" list="categoryOptions" autocomplete="off" value="Online Accounts"><datalist id="categoryOptions"><option>Banks</option><option>Online Accounts</option><option>Email</option><option>Cloud</option><option>Home</option><option>Link in Bio</option><option>Subcriptions</option></datalist></div><div><label for="subcategory">Subcategory</label><input id="subcategory" list="subcategoryOptions" autocomplete="off"><datalist id="subcategoryOptions"></datalist></div></div>
+    <div class="twocol"><div><label for="logoUrl">Logo image URL (optional)</label><input id="logoUrl" type="url" placeholder="https://… (auto-detected when blank)"></div><div><label for="accountName">Account Name</label><input id="accountName" autocomplete="off" placeholder="Name shown by the service"></div></div>
+    <div class="twocol"><div><label for="username">Username</label><input id="username" autocomplete="off"></div><div><label for="password">Password</label><input id="password" type="password" autocomplete="new-password"><button type="button" class="textbutton" id="togglePassword">Show password</button></div></div>
+    <div class="twocol"><div><label for="email">Email</label><input id="email" type="email" autocomplete="off" placeholder="name@example.com"></div><div><label for="recoveryEmail">Recovery Email</label><input id="recoveryEmail" type="email" autocomplete="off" placeholder="recovery@example.com"></div></div>
+    <div class="twocol"><div><label for="phone">Phone number</label><input id="phone" type="tel" autocomplete="off" placeholder="+1 555 0100"></div><div><label for="passkey">Passkey notes or backup text</label><input id="passkey" autocomplete="off"><small class="hint">Device passkeys usually stay in your authenticator. This field stores text or a reminder only.</small></div></div>
+    <label for="url">Website link</label><input id="url" type="url" placeholder="https://example.com">
+    <label for="recoveryCodes">Recovery codes</label><textarea id="recoveryCodes" rows="3" autocomplete="off"></textarea>
+    <label for="notes">Notes</label><textarea id="notes" rows="3"></textarea>
+    <div class="customhead"><label>Additional fields</label><button type="button" class="textbutton" id="addCustomField">＋ Add field</button></div><div id="customFields" class="customfields"></div>
+    <label for="image">Attach image</label><input id="image" type="file" accept="image/*"><div id="imagePreview" class="imagepreview"></div>
+    <div class="secondbox"><label class="check"><input type="checkbox" id="secondLayer"> Require a second password to open this item</label><p>Extra encryption for this item. You’ll need this password again to view it.</p><div id="secondFields" hidden><label for="secondPassword">Second password</label><input id="secondPassword" type="password" autocomplete="new-password"></div></div>
+    <div class="dialogactions"><button type="button" id="deleteItem" class="danger" hidden>Delete item</button><span></span><button type="button" class="secondary" id="cancelItem">Cancel</button><button type="submit" class="primary">Save item</button></div>
+  </form></dialog>
+  <dialog id="protectedDialog"><form id="protectedForm" method="dialog"><div class="dialogtop"><div><div class="eyebrow">EXTRA LAYER</div><h2 id="protectedTitle">Protected item</h2></div><button type="button" class="iconbutton" id="closeProtected" aria-label="Close">×</button></div><p class="lead">Enter the second password to decrypt this item.</p><label for="protectedPassword">Second password</label><input id="protectedPassword" type="password" required><p class="error" id="protectedError"></p><button class="primary full">Open item</button></form></dialog>
+  <dialog id="cloudDialog"><div class="dialogtop"><div><div class="eyebrow">USE NUTRON ON YOUR PHONE</div><h2>Cloud setup</h2></div><button type="button" class="iconbutton" id="closeCloud" aria-label="Close">×</button></div>
+    <p class="lead">Nutron runs in your browser. GitHub Pages can serve the app over HTTPS; Box can store your encrypted vault file.</p>
+    <ol class="cloudsteps"><li><strong>Publish Nutron on GitHub Pages.</strong> Create a GitHub repository and upload the app files to its root: <code>index.html</code>, <code>app.js</code>, <code>styles.css</code>, <code>extras.css</code>, <code>manifest.webmanifest</code>, and <code>sw.js</code>. In the repository’s Settings → Pages, publish from the <code>main</code> branch and <code>/(root)</code>.</li><li><strong>Open it on your phone.</strong> Visit the GitHub Pages address GitHub provides, then choose “Add to Home Screen” in your browser.</li><li><strong>Keep the vault in Box.</strong> Tap “Open a vault file” and choose your Nutron file through the phone’s file picker. After editing, tap “Save file,” then upload the downloaded updated file to Box.</li></ol>
+    <p class="privacyhint">GitHub Pages serves a public website, so upload only Nutron’s app files, never your <code>.nutron</code> vault. Vault contents are decrypted in your browser. Favicon requests can contact the website supplying the icon.</p>
+    <div class="dialogactions"><span></span><a class="secondary actionlink" href="https://github.com" target="_blank" rel="noopener noreferrer">Open GitHub</a><a class="secondary actionlink" href="https://app.box.com" target="_blank" rel="noopener noreferrer">Open Box</a><button type="button" class="primary" id="doneCloud">Done</button></div>
+  </dialog>
+  </main>
+  <footer>Nutron is a local-first prototype. Your vault file is portable and encrypted.</footer>
+  <script src="app.js"></script>
+</body>
+</html>
