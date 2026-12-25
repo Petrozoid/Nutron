@@ -44,6 +44,25 @@
       state.fileName=file.name; state.box=data; state.entries=[]; $('unlockHint').textContent=`Unlock ${file.name} with its vault password.`; $('unlockError').textContent=''; $('masterPassword').value=''; show('unlock'); $('masterPassword').focus();
     } catch(e) { alert(e.message==='This is not a Nutron vault file.'?e.message:'Could not read that vault file.'); }
   }
+  async function fetchVaultByUrl(event) {
+    event.preventDefault();
+    const input=$('vaultUrl').value.trim(),button=$('fetchVault');$('urlError').textContent='';
+    let remote;
+    try {remote=new URL(input);if(remote.protocol!=='https:')throw Error('Use an HTTPS URL.');}
+    catch(error){$('urlError').textContent=error.message==='Use an HTTPS URL.'?error.message:'Enter a valid HTTPS URL.';return;}
+    button.disabled=true;button.textContent='Fetching…';
+    try {
+      const response=await fetch(remote.href,{mode:'cors',credentials:'omit',cache:'no-store'});
+      if(!response.ok)throw Error(`The server returned ${response.status}.`);
+      if(new URL(response.url).protocol!=='https:')throw Error('The download did not stay on HTTPS.');
+      const blob=await response.blob();if(blob.size>100*1024*1024)throw Error('Vault files must be 100 MB or smaller.');
+      const last=decodeURIComponent(new URL(response.url).pathname.split('/').pop()||'');
+      const name=/\.nutron$/i.test(last)?last:'remote-vault.nutron';
+      $('urlDialog').close();await openFile(new File([blob],name,{type:'application/vnd.nutron+json'}));
+    } catch(error) {
+      $('urlError').textContent=error instanceof TypeError?'Could not fetch that URL. Use a direct HTTPS download URL from a host that allows browser access (CORS).':error.message||'Could not download that vault.';
+    } finally {button.disabled=false;button.textContent='Open vault';}
+  }
   function createVault() {
     const p=prompt('Create a strong vault password (12 or more characters). You’ll need it every time you open the vault.');
     if(!p) return; if(p.length<12){alert('Use at least 12 characters for the vault password.');return;}
@@ -138,6 +157,7 @@
   $('addCustomField').addEventListener('click',()=>addCustomField());
   $('category').addEventListener('input',updateSubcategoryOptions);
   $('cloudSetup').addEventListener('click',()=>$('cloudDialog').showModal());$('closeCloud').addEventListener('click',()=>$('cloudDialog').close());$('doneCloud').addEventListener('click',()=>$('cloudDialog').close());
+  $('openVaultUrl').addEventListener('click',()=>$('urlDialog').showModal());$('closeUrl').addEventListener('click',()=>$('urlDialog').close());$('cancelUrl').addEventListener('click',()=>$('urlDialog').close());$('urlForm').addEventListener('submit',fetchVaultByUrl);
   $('secondLayer').addEventListener('change',e=>{$('secondFields').hidden=!e.target.checked;$('secondPassword').required=e.target.checked;});$('image').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')||f.size>8*1024*1024){alert('Choose an image of 8 MB or smaller.');e.target.value='';return;}const r=new FileReader();r.onload=()=>{const img=document.createElement('img');img.src=r.result;$('imagePreview').replaceChildren(img);$('imagePreview').dataset.image=r.result;};r.readAsDataURL(f);});
   $('togglePassword').addEventListener('click',()=>{$('password').type=$('password').type==='password'?'text':'password';$('togglePassword').textContent=$('password').type==='password'?'Show password':'Hide password';});$('protectedForm').addEventListener('submit',openProtected);$('closeProtected').addEventListener('click',()=>$('protectedDialog').close());
   $('copyPassword').addEventListener('click',async()=>{const value=$('password').value;if(!value){$('copyFeedback').textContent='No password to copy';return;}try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);else throw Error('Clipboard API unavailable');$('copyFeedback').textContent='Copied';}catch{const helper=document.createElement('textarea');helper.value=value;helper.setAttribute('readonly','');helper.style.position='fixed';helper.style.opacity='0';document.body.append(helper);helper.select();const copied=document.execCommand('copy');helper.remove();$('copyFeedback').textContent=copied?'Copied':'Copy unavailable';}setTimeout(()=>$('copyFeedback').textContent='',1800);});

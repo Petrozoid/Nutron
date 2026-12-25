@@ -12,7 +12,7 @@
     <section id="welcome" class="panel welcome">
       <div class="eyebrow">PRIVATE BY DESIGN</div><h1>Your vault.<br><em>Your file.</em></h1>
       <p class="lead">Nutron is a local-first password vault prototype for Windows and mobile. It stores account details, recovery information, links, images, and custom fields in an encrypted vault file you control. You can open the file from your device or cloud storage, and add an extra password layer to individual items.</p>
-      <div class="actions"><button id="newVault" class="primary">Create a vault</button><button id="openVault" class="secondary">Open a vault file</button><button id="cloudSetup" class="secondary">Cloud &amp; Box setup</button><input id="fileInput" type="file" accept=".nutron,.stillkey,.json,application/json" hidden></div>
+      <div class="actions"><button id="newVault" class="primary">Create a vault</button><button id="openVault" class="secondary">Open a vault file</button><button id="openVaultUrl" class="secondary">Open vault by URL</button><button id="cloudSetup" class="secondary">Cloud &amp; Box setup</button><input id="fileInput" type="file" accept=".nutron,.stillkey,.json,application/json" hidden></div>
       <div class="note"><span>▣</span><p>Vault contents are encrypted on this device before they are saved. Keep a backup of your vault file.</p></div>
     </section>
     <section id="unlock" class="panel narrow" hidden>
@@ -49,6 +49,7 @@
     <p class="privacyhint">GitHub Pages serves a public website, so upload only Nutron’s app files, never your <code>.nutron</code> vault. Vault contents are decrypted in your browser. Favicon requests can contact the website supplying the icon.</p>
     <div class="dialogactions"><span></span><a class="secondary actionlink" href="https://github.com" target="_blank" rel="noopener noreferrer">Open GitHub</a><a class="secondary actionlink" href="https://app.box.com" target="_blank" rel="noopener noreferrer">Open Box</a><button type="button" class="primary" id="doneCloud">Done</button></div>
   </dialog>
+  <dialog id="urlDialog"><form id="urlForm" method="dialog"><div class="dialogtop"><div><div class="eyebrow">OPEN A REMOTE VAULT</div><h2>Open vault by URL</h2></div><button type="button" class="iconbutton" id="closeUrl" aria-label="Close">×</button></div><p class="lead">Paste a direct HTTPS download URL for your encrypted .nutron vault file.</p><label for="vaultUrl">Vault URL</label><input id="vaultUrl" type="url" inputmode="url" placeholder="https://…/my-vault.nutron" required><p class="hint">The file host must allow browser access (CORS). Preview/share pages that show a web page instead of downloading the vault won’t work.</p><p class="error" id="urlError" aria-live="polite"></p><div class="dialogactions"><span></span><button type="button" class="secondary" id="cancelUrl">Cancel</button><button type="submit" class="primary" id="fetchVault">Open vault</button></div></form></dialog>
   </main>
   <footer>Nutron is a local-first prototype. Your vault file is portable and encrypted.</footer>
   <script src="app.js"></script>
