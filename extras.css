@@ -4,3 +4,4 @@ select{width:100%;border:1px solid var(--line);border-radius:8px;background:#0c1
 .brandicon{width:100%;height:100%;object-fit:contain;border-radius:inherit;background:#fff;padding:3px}
 .cloudsteps{padding-left:22px;color:var(--muted);line-height:1.65}.cloudsteps li{padding-left:5px;margin:0 0 12px}.cloudsteps strong{color:var(--ink)}.privacyhint{border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:12px;line-height:1.55}.actionlink{display:inline-block;text-decoration:none}
 dialog#cloudDialog{overflow-y:auto}
+.passwordactions{display:flex;align-items:center;gap:14px;min-height:26px}.passwordactions #copyFeedback{font-size:11px;color:var(--accent)}

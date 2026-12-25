@@ -18,7 +18,7 @@ The app is designed to work offline after its first successful load. This protot
 
 ## Entry fields
 
-Entries support title, category (Banks, Online Accounts, Email, Cloud, Home, Link in Bio, Subcriptions), subcategory, account name, username, password, email, recovery email, phone, passkey notes or backup text, website link, recovery codes, notes, image attachments, and user-defined additional fields. Email and Online Accounts show the requested provider suggestions. Category and subcategory are free-text fields, so you can type your own values. Email, recovery email, phone, and website links can be opened from the entry card. Each item can also be protected with a separate password.
+Entries support an optional title, category (Banks, Online Accounts, Email, Cloud, Home, Link in Bio, Subcriptions), subcategory, account name, username, password, email, recovery email, phone, passkey notes or backup text, website link, recovery codes, notes, image attachments, and user-defined additional fields. Email and Online Accounts show the requested provider suggestions. Category and subcategory are free-text fields, so you can type your own values. Email, recovery email, phone, and website links can be opened from the entry card. Passwords have a copy button. Each item can also be protected with a separate password.
 
 When online, Nutron tries a custom logo URL first, then the saved website’s `/favicon.ico`, then a known provider’s `/favicon.ico`. Generic categories use built-in symbols. A provider favicon request contacts that provider’s website, so it can see the request. The icon is display-only and is not embedded in the vault.
 
