@@ -112,20 +112,19 @@
   function lock() { stopAuthTicker();state.entries=[];state.authenticators=[];state.vaultPassword=null;state.box=null;setWorkspace('vault');show('welcome');render(); }
   function render() {
     const q=$('search').value.trim().toLowerCase(), items=$('items'); items.replaceChildren();
-    const entries=state.entries.filter(x=>(x.title||'').toLowerCase().includes(q)||(x.username||'').toLowerCase().includes(q)||(x.email||'').toLowerCase().includes(q)||(x.accountName||'').toLowerCase().includes(q)||(x.category||x.genre||'').toLowerCase().includes(q)||(x.subcategory||'').toLowerCase().includes(q));
+    const entries=state.entries.filter(x=>(x.title||'').toLowerCase().includes(q)||(x.username||'').toLowerCase().includes(q)||(x.emails||[x.email,x.recoveryEmail].filter(Boolean)).some(email=>email.toLowerCase().includes(q))||(x.accountName||'').toLowerCase().includes(q)||(x.siteName||'').toLowerCase().includes(q));
     $('itemCount').textContent=String(state.entries.length);
     if(!entries.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=state.entries.length?'No matches. Try a different search.':'Your vault is ready. Add an item to get started.';items.append(empty);return;}
     for(const entry of entries){const card=document.createElement('article');card.className='card';card.tabIndex=0;card.setAttribute('role','button');
       const top=document.createElement('div');top.className='cardtop';const avatar=document.createElement('div');avatar.className='avatar';const fallback=categoryGlyphs[entry.category||entry.genre]||entry.title?.trim()?.[0]?.toUpperCase()||'•';avatar.textContent=fallback;
       const icon=logoUrl(entry);if(icon){const img=document.createElement('img');img.className='brandicon';img.src=icon;img.alt='';img.onerror=()=>{img.remove();avatar.textContent=fallback;};avatar.replaceChildren(img);}
-      const meta=document.createElement('div');meta.style.minWidth='0';const title=document.createElement('div');title.className='cardtitle';const cardTitle=(entry.title||'').trim()||(entry.accountName||'').trim()||(entry.subcategory||'').trim()||(entry.email||'').trim()||(entry.category||entry.genre||'').trim();title.textContent=cardTitle;title.setAttribute('aria-label',cardTitle||'Vault item');const sub=document.createElement('div');sub.className='subtitle';sub.textContent=entry.protected?'🔒 Protected with a second password':([entry.category||entry.genre,entry.subcategory,entry.accountName||entry.email||entry.username].filter(Boolean).join(' · ')||'No account details');meta.append(title,sub);top.append(avatar,meta);card.append(top);
+      const meta=document.createElement('div');meta.style.minWidth='0';const title=document.createElement('div');title.className='cardtitle';const emails=entry.emails||[entry.email,entry.recoveryEmail].filter(Boolean);const cardTitle=(entry.title||'').trim()||(entry.accountName||'').trim()||emails[0]||entry.siteName||'';title.textContent=cardTitle;title.setAttribute('aria-label',cardTitle||'Vault item');const sub=document.createElement('div');sub.className='subtitle';sub.textContent=entry.protected?'🔒 Protected with a second password':([entry.accountName||emails[0]||entry.username,entry.siteName].filter(Boolean).join(' · ')||'No account details');meta.append(title,sub);top.append(avatar,meta);card.append(top);
       const bottom=document.createElement('div');bottom.className='cardbottom';
       if(entry.protected) bottom.textContent='Open protected item';
       else {
         const links=[];
         if(entry.url){try{const u=new URL(entry.url);if(u.protocol==='https:'||u.protocol==='http:')links.push({href:u.href,text:'↗ '+u.hostname});}catch{}}
-        if(entry.email)links.push({href:'mailto:'+entry.email,text:'✉ '+entry.email});
-        if(entry.recoveryEmail)links.push({href:'mailto:'+entry.recoveryEmail,text:'↩ '+entry.recoveryEmail});
+        for(const email of emails)if(email)links.push({href:'mailto:'+email,text:'✉ '+email});
         if(entry.phone)links.push({href:'tel:'+entry.phone.replace(/[^+\d*#]/g,''),text:'☎ '+entry.phone});
         if(links.length){links.forEach((item,index)=>{if(index)bottom.append(document.createTextNode('  ·  '));const link=document.createElement('a');link.href=item.href;link.textContent=item.text;link.style.color='inherit';if(item.href.startsWith('http')){link.target='_blank';link.rel='noopener noreferrer';}link.addEventListener('click',e=>e.stopPropagation());bottom.append(link);});}else bottom.textContent='Open item';
       }card.append(bottom);
@@ -220,7 +219,7 @@
     const key=category==='emails'?'Email':category==='email'?'Email':category==='online accounts'?'Online Accounts':'';
     for(const value of subcategoryOptions[key]||[]){const option=document.createElement('option');option.value=value;list.append(option);}
   }
-  function resetForm() { $('itemForm').reset();updateSubcategoryOptions();$('entryId').value='';$('imagePreview').replaceChildren();$('imagePreview').dataset.image='';$('customFields').replaceChildren();$('secondFields').hidden=true;$('secondPassword').required=false;$('deleteItem').hidden=true;$('dialogTitle').textContent='Add an item';$('copyFeedback').textContent='';state.editingProtected=false;state.revealedPassword=false;$('password').type='password';$('togglePassword').textContent='Show password'; }
+  function resetForm() { $('itemForm').reset();$('entryId').value='';$('emailFields').replaceChildren();addEmail();$('imagePreview').replaceChildren();$('imagePreview').dataset.image='';$('customFields').replaceChildren();$('secondFields').hidden=true;$('secondPassword').required=false;$('deleteItem').hidden=true;$('dialogTitle').textContent='Add an item';$('copyFeedback').textContent='';state.editingProtected=false;state.revealedPassword=false;$('password').type='password';$('togglePassword').textContent='Show password'; }
   function addCustomField(name='',value='') {
     const row=document.createElement('div');row.className='customrow';
     const label=document.createElement('input');label.type='text';label.maxLength=80;label.placeholder='Field name';label.setAttribute('aria-label','Additional field name');label.value=name;
@@ -228,10 +227,13 @@
     const remove=document.createElement('button');remove.type='button';remove.className='iconbutton removefield';remove.textContent='×';remove.setAttribute('aria-label','Remove additional field');remove.addEventListener('click',()=>row.remove());
     row.append(label,val,remove);$('customFields').append(row);
   }
+  function addEmail(value='') {
+    const row=document.createElement('div');row.className='emailrow';const input=document.createElement('input');input.type='email';input.autocomplete='off';input.placeholder='name@example.com';input.value=value;input.setAttribute('aria-label','Email address');const remove=document.createElement('button');remove.type='button';remove.className='iconbutton removefield';remove.textContent='×';remove.setAttribute('aria-label','Remove email');remove.addEventListener('click',()=>row.remove());row.append(input,remove);$('emailFields').append(row);
+  }
   function newEntry(){resetForm();$('itemDialog').showModal();$('title').focus();}
   function putEntryInForm(entry, payload) {
     $('imagePreview').replaceChildren();$('imagePreview').dataset.image=payload.image||'';
-    $('entryId').value=entry.id;$('title').value=payload.title||entry.title||'';$('category').value=payload.category||((payload.genre||entry.genre)==='Emails'?'Email':payload.genre||entry.genre)||'Online Accounts';$('subcategory').value=payload.subcategory||'';updateSubcategoryOptions();$('logoUrl').value=payload.logoUrl||'';$('accountName').value=payload.accountName||'';$('username').value=payload.username||'';$('password').value=payload.password||'';$('email').value=payload.email||'';$('recoveryEmail').value=payload.recoveryEmail||'';$('phone').value=payload.phone||'';$('passkey').value=payload.passkey||'';$('url').value=payload.url||'';$('recoveryCodes').value=payload.recoveryCodes||'';$('notes').value=payload.notes||'';
+    $('entryId').value=entry.id;$('title').value=payload.title||entry.title||'';$('accountName').value=payload.accountName||'';$('username').value=payload.username||'';$('password').value=payload.password||'';$('emailFields').replaceChildren();for(const email of payload.emails||[payload.email,payload.recoveryEmail].filter(Boolean))addEmail(email);if(!$('emailFields').children.length)addEmail();$('phone').value=payload.phone||'';$('url').value=payload.url||'';$('recoveryType').value=payload.recoveryType||'Recovery code';$('recoveryValue').value=payload.recoveryValue||payload.recoveryCodes||'';$('notes').value=payload.notes||'';
     for(const field of payload.customFields||[]) addCustomField(field.name||'',field.value||'');
     $('secondLayer').checked=!!entry.protected;$('secondFields').hidden=true;$('secondPassword').required=false;$('dialogTitle').textContent='Edit item';$('deleteItem').hidden=false;
     if(payload.image){const img=document.createElement('img');img.src=payload.image;$('imagePreview').append(img);}
@@ -247,9 +249,12 @@
   }
   async function submitItem(e) {
     e.preventDefault();const old=state.entries.find(x=>x.id===$('entryId').value),id=old?.id||crypto.randomUUID();
+    let accountUrl;try{accountUrl=new URL($('url').value.trim());if(!['http:','https:'].includes(accountUrl.protocol))throw Error();}catch{$('url').setCustomValidity('Enter a valid website URL beginning with http:// or https://.');$('url').reportValidity();$('url').setCustomValidity('');return;}
+    const siteName=accountUrl.hostname.replace(/^www\./,'');let savedLogo=logoUrl({url:accountUrl.href});
+    try {const response=await fetch(`https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(accountUrl.href)}&sz=128`);if(response.ok){const blob=await response.blob();savedLogo=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>resolve(savedLogo);reader.readAsDataURL(blob);});}}catch{}
     const file=$('image').files[0];let image=$('imagePreview').dataset.image||'';
     if(file){if(!file.type.startsWith('image/')){alert('Choose an image file.');return;}if(file.size>8*1024*1024){alert('Images must be 8 MB or smaller.');return;}image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(file);});}
-    const payload={id,title:$('title').value.trim(),category:$('category').value.trim(),subcategory:$('subcategory').value.trim(),logoUrl:$('logoUrl').value.trim(),accountName:$('accountName').value,username:$('username').value,password:$('password').value,email:$('email').value,recoveryEmail:$('recoveryEmail').value,phone:$('phone').value,passkey:$('passkey').value,url:$('url').value,recoveryCodes:$('recoveryCodes').value,notes:$('notes').value,image,customFields:[...$('customFields').querySelectorAll('.customrow')].map(row=>({name:row.children[0].value.trim(),value:row.children[1].value})).filter(field=>field.name||field.value)};
+    const payload={id,title:$('title').value.trim()||siteName,siteName,logoUrl:savedLogo,accountName:$('accountName').value,username:$('username').value,password:$('password').value,emails:[...$('emailFields').querySelectorAll('input')].map(input=>input.value.trim()).filter(Boolean),phone:$('phone').value,recoveryType:$('recoveryType').value,recoveryValue:$('recoveryValue').value,url:accountUrl.href,notes:$('notes').value,image,customFields:[...$('customFields').querySelectorAll('.customrow')].map(row=>({name:row.children[0].value.trim(),value:row.children[1].value})).filter(field=>field.name||field.value)};
     const protectedItem=$('secondLayer').checked;let entry;
     if(protectedItem){const pw=$('secondPassword').value;
       if(!pw){$('secondFields').hidden=false;$('secondPassword').required=true;$('secondPassword').focus();alert('Enter the second password to encrypt this item.');return;}
@@ -261,6 +266,7 @@
   $('unlockForm').addEventListener('submit',unlock);$('unlockBack').addEventListener('click',()=>show('welcome'));$('saveVault').addEventListener('click',saveFile);$('lockVault').addEventListener('click',lock);$('search').addEventListener('input',render);$('addItem').addEventListener('click',newEntry);
   $('itemForm').addEventListener('submit',submitItem);$('closeDialog').addEventListener('click',()=>$('itemDialog').close());$('cancelItem').addEventListener('click',()=>$('itemDialog').close());$('deleteItem').addEventListener('click',()=>{const id=$('entryId').value;if(confirm('Delete this item from the vault?')){state.entries=state.entries.filter(x=>x.id!==id);$('imagePreview').dataset.image='';$('itemDialog').close();render();}});
   $('addCustomField').addEventListener('click',()=>addCustomField());
+  $('addEmail').addEventListener('click',()=>addEmail());
   $('openAuthenticator').addEventListener('click',()=>setWorkspace($('authWorkspace').hidden?'auth':'vault'));
   $('addAuthenticator').addEventListener('click',()=>{$('authMethodError').textContent='';$('authMethodDialog').showModal();});
   $('methodManual').addEventListener('click',()=>{$('authMethodDialog').close();openAuthenticatorForm();});
@@ -272,7 +278,6 @@
   $('deleteAuthenticator').addEventListener('click',()=>{const id=$('authId').value;if(confirm('Delete this authenticator account?')){state.authenticators=state.authenticators.filter(x=>x.id!==id);$('authenticatorDialog').close();renderAuthenticators();}});
   $('toggleAuthSecret').addEventListener('click',()=>{$('authSecret').type=$('authSecret').type==='password'?'text':'password';$('toggleAuthSecret').textContent=$('authSecret').type==='password'?'Show secret':'Hide secret';});
   $('startQrScan').addEventListener('click',startQrCamera);$('stopQrScan').addEventListener('click',stopQrCamera);$('closeQrScan').addEventListener('click',()=>{stopQrCamera();$('qrScanDialog').close();});$('qrScanDialog').addEventListener('close',stopQrCamera);
-  $('category').addEventListener('input',updateSubcategoryOptions);
   $('cloudSetup').addEventListener('click',()=>$('cloudDialog').showModal());$('closeCloud').addEventListener('click',()=>$('cloudDialog').close());$('doneCloud').addEventListener('click',()=>$('cloudDialog').close());
   $('openVaultUrl').addEventListener('click',()=>$('urlDialog').showModal());$('closeUrl').addEventListener('click',()=>$('urlDialog').close());$('cancelUrl').addEventListener('click',()=>$('urlDialog').close());$('urlForm').addEventListener('submit',fetchVaultByUrl);
   $('secondLayer').addEventListener('change',e=>{$('secondFields').hidden=!e.target.checked;$('secondPassword').required=e.target.checked;});$('image').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')||f.size>8*1024*1024){alert('Choose an image of 8 MB or smaller.');e.target.value='';return;}const r=new FileReader();r.onload=()=>{const img=document.createElement('img');img.src=r.result;$('imagePreview').replaceChildren(img);$('imagePreview').dataset.image=r.result;};r.readAsDataURL(f);});

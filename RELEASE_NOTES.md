@@ -1,14 +1,19 @@
-# Nutron v1.0.4–v1.1.0
+# Nutron v1.1.0–v1.1.1 Release Notes
 
-## What's new
+## Nutron v1.1.0
 
-- Added an Authenticator workspace with TOTP code generation, countdown, and copy controls.
-- Added three account setup options: import a QR code image from the gallery, enter details manually, or scan a QR code with the camera.
-- Recognizes issuer and account names embedded in `otpauth://totp` QR codes.
-- Automatically loads provider logos for recognized issuers, including Google, Microsoft, Facebook, and Amazon. Custom issuers can use their domain name; otherwise Nutron shows an initial.
-- Added authenticator account editing and deletion. Authenticator secrets are stored in the encrypted vault.
-- Renamed **Open a vault file** to **Launch local vault** and **Open vault by URL** to **Launch web vault**.
+- Removed Category and Subcategory from vault entries.
+- Website link is required. If Entry Title is blank, Nutron fills it with the website hostname.
+- Nutron detects a logo from the account website and saves the downloaded icon in the encrypted vault when the browser allows it.
+- Removed Passkey notes or backup text and Recovery Email.
+- Added multiple email addresses with an **Add another email** option.
+- Added multiple recovery information items. Each item can be a Recovery code, Recovery key, Passphrase, Backup code, or Backup key.
+- Existing email and recovery code data are carried forward when the entry is edited.
 
-## Notes
+## Nutron v1.1.1
 
-Gallery import and camera scanning use the browser's `BarcodeDetector` API and require a compatible browser. Provider logos load from an online favicon service, so they require an internet connection and the service can see the logo request. Manual authenticator entry remains available without QR scanning.
+- Changed the visible **Emails** label to **Email**. No other app changes were made in this version.
+
+## Logo note
+
+Logo downloads depend on the browser and favicon service allowing the image to be fetched. When a logo cannot be embedded, Nutron keeps the favicon URL for display.

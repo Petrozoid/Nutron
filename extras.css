@@ -5,6 +5,7 @@ select{width:100%;border:1px solid var(--line);border-radius:8px;background:#0c1
 .cloudsteps{padding-left:22px;color:var(--muted);line-height:1.65}.cloudsteps li{padding-left:5px;margin:0 0 12px}.cloudsteps strong{color:var(--ink)}.privacyhint{border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:12px;line-height:1.55}.actionlink{display:inline-block;text-decoration:none}
 dialog#cloudDialog{overflow-y:auto}
 .passwordactions{display:flex;align-items:center;gap:14px;min-height:26px}.passwordactions #copyFeedback{font-size:11px;color:var(--accent)}
+.emailhead{display:flex;align-items:center;justify-content:space-between;margin-top:8px}.emailhead label{margin-bottom:8px}.emailhead .textbutton{margin:0 0 8px}.emailfields{display:grid;gap:8px;margin-bottom:12px}.emailrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.emailrow input{min-width:0}
 :root{--bg:#08060d;--panel:#14101d;--panel2:#21182d;--ink:#f7f3fa;--muted:#b2a7bd;--accent:#c084fc;--line:#382b46;--red:#ff9ea9}
 body{background:radial-gradient(ellipse at 74% 3%,#321342 0,transparent 37%),radial-gradient(ellipse at 12% 90%,#1d1030 0,transparent 34%),var(--bg)}
 .topbar{border-bottom-color:#b794ff18}.mark{background:linear-gradient(145deg,#8b5cf6,#d946ef);color:#fff;box-shadow:0 6px 22px #a855f733}
