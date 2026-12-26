@@ -13,7 +13,8 @@
   const categoryGlyphs = {'Banks':'🏦','Online Accounts':'🌐','Email':'✉','Emails':'✉','Cloud':'☁','Home':'⌂','Link in Bio':'🔗','Subcriptions':'✦'};
   const $ = id => document.getElementById(id);
   const screens = ['welcome','unlock','app'];
-  const state = { entries: [], vaultPassword: null, fileName: 'my-nutron-vault.nutron', editingProtected: false, revealedPassword: false };
+  const state = { entries: [], authenticators: [], vaultPassword: null, fileName: 'my-nutron-vault.nutron', editingProtected: false, revealedPassword: false };
+  let authInterval=null, authTickBusy=false;
   const enc = new TextEncoder(), dec = new TextDecoder();
   const b64 = bytes => { let s=''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
   const un64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0));
@@ -32,8 +33,39 @@
     const key=await derive(password,un64(box.salt),box.iterations||ITERATIONS);
     return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(box.iv)},key,un64(box.ciphertext)));
   }
+  function decodeBase32(secret) {
+    const text=String(secret||'').replace(/\s+/g,'').replace(/=+$/,'').toUpperCase();
+    if(!text||/[^A-Z2-7]/.test(text))throw Error('Enter a valid Base32 secret.');
+    const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let buffer=0,bits=0;const bytes=[];
+    for(const char of text){buffer=(buffer<<5)|alphabet.indexOf(char);bits+=5;if(bits>=8){bits-=8;bytes.push((buffer>>bits)&255);buffer&=(1<<bits)-1;}}
+    if(bytes.length<10)throw Error('The secret is too short to create a secure code.');
+    return new Uint8Array(bytes);
+  }
+  function parseOtpAuth(text) {
+    const raw=String(text||'').trim();if(!raw.toLowerCase().startsWith('otpauth://'))return {secret:raw};
+    let url;try{url=new URL(raw);}catch{throw Error('That otpauth URI is not valid.');}
+    if(url.protocol!=='otpauth:'||url.hostname.toLowerCase()!=='totp')throw Error('Only time-based otpauth://totp URIs are supported.');
+    const p=url.searchParams,secret=p.get('secret')||'';let label='';try{label=decodeURIComponent(url.pathname.slice(1));}catch{label=url.pathname.slice(1);}
+    const colon=label.indexOf(':'),labelIssuer=colon>=0?label.slice(0,colon).trim():'';
+    const account=colon>=0?label.slice(colon+1).trim():label.trim();
+    const algorithm=(p.get('algorithm')||'SHA1').toUpperCase().replace('-','');
+    const digits=Number(p.get('digits')||6),period=Number(p.get('period')||30);
+    if(!['SHA1','SHA256','SHA512'].includes(algorithm))throw Error('Use SHA1, SHA256, or SHA512.');
+    if(![6,8].includes(digits))throw Error('TOTP codes must use 6 or 8 digits.');
+    if(!Number.isInteger(period)||period<10||period>300)throw Error('The TOTP period must be between 10 and 300 seconds.');
+    return {secret,account,issuer:p.get('issuer')||labelIssuer,algorithm,digits,period};
+  }
+  async function totpCode(auth,now=Date.now()) {
+    const secret=decodeBase32(auth.secret),period=Number(auth.period)||30,digits=Number(auth.digits)||6;
+    const counter=BigInt(Math.floor(now/1000/period)),message=new Uint8Array(8);let value=counter;
+    for(let i=7;i>=0;i--){message[i]=Number(value&255n);value>>=8n;}
+    const key=await crypto.subtle.importKey('raw',secret,{name:'HMAC',hash:`SHA-${String(auth.algorithm||'SHA1').replace(/^SHA/i,'')}`},false,['sign']);
+    const mac=new Uint8Array(await crypto.subtle.sign('HMAC',key,message)),offset=mac[mac.length-1]&15;
+    const binary=((mac[offset]&127)<<24)|(mac[offset+1]<<16)|(mac[offset+2]<<8)|mac[offset+3];
+    return String(binary%(10**digits)).padStart(digits,'0');
+  }
   async function sealVault(password) {
-    const box=await encryptBytes(enc.encode(JSON.stringify({entries:state.entries})),password);
+    const box=await encryptBytes(enc.encode(JSON.stringify({entries:state.entries,authenticators:state.authenticators})),password);
     return JSON.stringify({format:FORMAT,...box},null,2);
   }
   function readFile(file) {
@@ -41,7 +73,7 @@
   }
   async function openFile(file) {
     try { const data=JSON.parse(await readFile(file)); if((data.format!==FORMAT&&data.format!==OLD_FORMAT)||!data.salt||!data.ciphertext) throw Error('This is not a Nutron vault file.');
-      state.fileName=file.name; state.box=data; state.entries=[]; $('unlockHint').textContent=`Unlock ${file.name} with its vault password.`; $('unlockError').textContent=''; $('masterPassword').value=''; show('unlock'); $('masterPassword').focus();
+      state.fileName=file.name; state.box=data; state.entries=[]; state.authenticators=[]; setWorkspace('vault'); $('unlockHint').textContent=`Unlock ${file.name} with its vault password.`; $('unlockError').textContent=''; $('masterPassword').value=''; show('unlock'); $('masterPassword').focus();
     } catch(e) { alert(e.message==='This is not a Nutron vault file.'?e.message:'Could not read that vault file.'); }
   }
   async function fetchVaultByUrl(event) {
@@ -61,23 +93,23 @@
       $('urlDialog').close();await openFile(new File([blob],name,{type:'application/vnd.nutron+json'}));
     } catch(error) {
       $('urlError').textContent=error instanceof TypeError?'Could not fetch that URL. Use a direct HTTPS download URL from a host that allows browser access (CORS).':error.message||'Could not download that vault.';
-    } finally {button.disabled=false;button.textContent='Open vault';}
+    } finally {button.disabled=false;button.textContent='Launch web vault';}
   }
   function createVault() {
     const p=prompt('Create a strong vault password (12 or more characters). You’ll need it every time you open the vault.');
     if(!p) return; if(p.length<12){alert('Use at least 12 characters for the vault password.');return;}
-    state.entries=[];state.vaultPassword=p;state.fileName='my-nutron-vault.nutron';render();show('app');
+    state.entries=[];state.authenticators=[];state.vaultPassword=p;state.fileName='my-nutron-vault.nutron';setWorkspace('vault');render();show('app');
   }
   async function unlock(e) {
     e.preventDefault(); const p=$('masterPassword').value;
-    try {const bytes=await decryptBytes(state.box,p);const data=JSON.parse(dec.decode(bytes));if(!Array.isArray(data.entries))throw Error();state.entries=data.entries.map(entry=>{if(entry.protected)return entry;const {passcode,recoveryKeys,...clean}=entry;return clean;});state.vaultPassword=p;render();show('app');}
+    try {const bytes=await decryptBytes(state.box,p);const data=JSON.parse(dec.decode(bytes));if(!Array.isArray(data.entries))throw Error();state.entries=data.entries.map(entry=>{if(entry.protected)return entry;const {passcode,recoveryKeys,...clean}=entry;return clean;});state.authenticators=Array.isArray(data.authenticators)?data.authenticators:[];state.vaultPassword=p;setWorkspace('vault');render();show('app');}
     catch{$('unlockError').textContent='Could not unlock this vault. Check the password and try again.';}
   }
   function saveFile() {
     if(!state.vaultPassword)return;
     sealVault(state.vaultPassword).then(text=>{const blob=new Blob([text],{type:'application/vnd.nutron+json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=state.fileName||'my-nutron-vault.nutron';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}).catch(()=>alert('Could not encrypt this vault for saving.'));
   }
-  function lock() { state.entries=[];state.vaultPassword=null;state.box=null;show('welcome');render(); }
+  function lock() { stopAuthTicker();state.entries=[];state.authenticators=[];state.vaultPassword=null;state.box=null;setWorkspace('vault');show('welcome');render(); }
   function render() {
     const q=$('search').value.trim().toLowerCase(), items=$('items'); items.replaceChildren();
     const entries=state.entries.filter(x=>(x.title||'').toLowerCase().includes(q)||(x.username||'').toLowerCase().includes(q)||(x.email||'').toLowerCase().includes(q)||(x.accountName||'').toLowerCase().includes(q)||(x.category||x.genre||'').toLowerCase().includes(q)||(x.subcategory||'').toLowerCase().includes(q));
@@ -99,6 +131,80 @@
       }card.append(bottom);
       card.addEventListener('click',()=>openEntry(entry));card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openEntry(entry);}});items.append(card);
     }
+  }
+  function setWorkspace(view) {
+    const showAuth=view==='auth';
+    $('vaultWorkspace').hidden=showAuth;$('authWorkspace').hidden=!showAuth;
+    $('workspaceTitle').textContent=showAuth?'Authenticator':'Vault';$('itemCount').hidden=showAuth;
+    $('openAuthenticator').textContent=showAuth?'Back to vault':'Authenticator';
+    if(showAuth){renderAuthenticators();startAuthTicker();}else stopAuthTicker();
+  }
+  function renderAuthenticators() {
+    const list=$('authItems');list.replaceChildren();
+    if(!state.authenticators.length){const empty=document.createElement('div');empty.className='authempty';empty.textContent='No authenticator accounts yet. Add one by scanning a QR code, choosing an image, or entering its details.';list.append(empty);return;}
+    for(const auth of state.authenticators){
+      const card=document.createElement('article');card.className='authcard';card.dataset.authId=auth.id;
+      const head=document.createElement('div');head.className='authcardhead';const identity=document.createElement('div');identity.className='authidentity';const logo=document.createElement('div');logo.className='authlogo';logo.textContent=(auth.issuer||auth.account||'A').trim().slice(0,1).toUpperCase();if(auth.iconUrl){const img=document.createElement('img');img.src=auth.iconUrl;img.alt='';img.onerror=()=>img.remove();logo.replaceChildren(img);}const names=document.createElement('div');names.style.minWidth='0';const account=document.createElement('div');account.className='authaccount';account.textContent=auth.account||'Authenticator';const issuer=document.createElement('div');issuer.className='authissuer';issuer.textContent=auth.issuer||'';names.append(account,issuer);identity.append(logo,names);head.append(identity);card.append(head);
+      const code=document.createElement('div');code.className='authcode';code.textContent='······';const timer=document.createElement('div');timer.className='authtimer';timer.textContent='Loading code…';card.append(code,timer);
+      const actions=document.createElement('div');actions.className='authactions';const copy=document.createElement('button');copy.type='button';copy.className='secondary';copy.textContent='Copy code';copy.addEventListener('click',async()=>{try{const current=await totpCode(auth);await copyToClipboard(current);copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy code',1300);}catch(error){alert(error.message||'Could not copy the code.');}});
+      const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='Edit';edit.addEventListener('click',()=>openAuthenticatorForm(auth));
+      const remove=document.createElement('button');remove.type='button';remove.className='quiet';remove.textContent='Delete';remove.addEventListener('click',()=>{if(confirm(`Delete ${auth.account||'this authenticator'}?`)){state.authenticators=state.authenticators.filter(x=>x.id!==auth.id);renderAuthenticators();}});
+      actions.append(copy,edit,remove);card.append(actions);list.append(card);
+    }
+  }
+  async function refreshAuthCodes() {
+    if(authTickBusy||$('authWorkspace').hidden)return;authTickBusy=true;
+    try {const now=Date.now();for(const card of $('authItems').querySelectorAll('.authcard')){const auth=state.authenticators.find(x=>x.id===card.dataset.authId);if(!auth)continue;const period=Number(auth.period)||30;const seconds=Math.floor(now/1000);const remaining=period-(seconds%period);card.querySelector('.authcode').textContent=await totpCode(auth,now);card.querySelector('.authtimer').textContent=`Refreshes in ${remaining}s`;}}
+    catch(error){for(const timer of $('authItems').querySelectorAll('.authtimer'))timer.textContent=error.message||'Could not generate code.';}
+    finally{authTickBusy=false;}
+  }
+  function startAuthTicker(){stopAuthTicker();refreshAuthCodes();authInterval=setInterval(refreshAuthCodes,1000);}
+  function stopAuthTicker(){if(authInterval){clearInterval(authInterval);authInterval=null;}}
+  async function copyToClipboard(text) {
+    try {if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return;}}catch{}
+    const helper=document.createElement('textarea');helper.value=text;helper.setAttribute('readonly','');helper.style.position='fixed';helper.style.opacity='0';document.body.append(helper);helper.select();const copied=document.execCommand('copy');helper.remove();if(!copied)throw Error('Clipboard access is unavailable in this browser.');
+  }
+  function openAuthenticatorForm(auth=null,preload={}) {
+    $('authenticatorForm').reset();$('authId').value=auth?.id||'';$('authDialogTitle').textContent=auth?'Edit authenticator':'Add authenticator';$('deleteAuthenticator').hidden=!auth;$('authError').textContent='';
+    $('authAccount').value=auth?.account||preload.account||'';$('authIssuer').value=auth?.issuer||preload.issuer||'';$('authSecret').value=auth?.secret||preload.secret||'';
+    $('authAlgorithm').value=auth?.algorithm||preload.algorithm||'SHA1';$('authDigits').value=String(auth?.digits||preload.digits||6);$('authPeriod').value=String(auth?.period||preload.period||30);$('authSecret').type='password';$('toggleAuthSecret').textContent='Show secret';$('authenticatorDialog').showModal();
+  }
+  function authenticatorIconUrl(issuer) {
+    const name=String(issuer||'').trim();if(!name)return '';
+    const known=Object.keys(providerDomains).find(key=>key.toLowerCase()===name.toLowerCase());
+    const domain=known?providerDomains[known]:(/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(name)?name:'');
+    return domain?`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`:'';
+  }
+  async function saveAuthenticator(event) {
+    event.preventDefault();
+    try {
+      const source=$('authSecret').value.trim(),parsed=parseOtpAuth(source),secret=String(parsed.secret||'').replace(/[\s=]/g,'').toUpperCase();
+      const account=$('authAccount').value.trim()||parsed.account||'';if(!account)throw Error('Enter an account label or use an otpauth URI with an account name.');
+      const issuer=$('authIssuer').value.trim()||parsed.issuer||'';const auth={id:$('authId').value||crypto.randomUUID(),account,issuer,iconUrl:authenticatorIconUrl(issuer),secret,algorithm:parsed.algorithm||$('authAlgorithm').value,digits:parsed.digits||Number($('authDigits').value),period:parsed.period||Number($('authPeriod').value)};
+      if(!Number.isInteger(auth.period)||auth.period<10||auth.period>300)throw Error('Set a refresh interval from 10 to 300 seconds.');
+      await totpCode(auth);const index=state.authenticators.findIndex(x=>x.id===auth.id);if(index>=0)state.authenticators[index]=auth;else state.authenticators.push(auth);
+      $('authenticatorDialog').close();if(!$('authWorkspace').hidden)renderAuthenticators();
+    } catch(error){$('authError').textContent=error.message||'Could not save this authenticator.';}
+  }
+  async function makeQrDetector() {
+    if(!('BarcodeDetector' in window))throw Error('This browser does not support built-in QR scanning. Use Chrome or Edge, or enter details manually.');
+    const formats=await BarcodeDetector.getSupportedFormats();if(!formats.includes('qr_code'))throw Error('QR scanning is not supported by this browser. Enter the details manually instead.');
+    return new BarcodeDetector({formats:['qr_code']});
+  }
+  async function openAuthFromQr(raw) {const parsed=parseOtpAuth(raw);if(!parsed.secret)throw Error('The QR code does not contain a TOTP secret.');decodeBase32(parsed.secret);openAuthenticatorForm(null,parsed);}
+  async function importAuthImage(file) {
+    if(!file)return;
+    $('authMethodError').textContent='';
+    try {const detector=await makeQrDetector(),bitmap=await createImageBitmap(file);let results;try{results=await detector.detect(bitmap);}finally{bitmap.close();}if(!results.length)throw Error('No QR code was found in that image.');$('authMethodDialog').close();await openAuthFromQr(results[0].rawValue);}
+    catch(error){$('authMethodError').textContent=error.message||'Could not read the QR image.';$('authMethodDialog').showModal();}
+  }
+  let qrStream=null,qrLoop=null,qrScanning=false;
+  function stopQrCamera(){qrScanning=false;if(qrLoop){clearTimeout(qrLoop);qrLoop=null;}if(qrStream){for(const track of qrStream.getTracks())track.stop();qrStream=null;}const video=$('qrVideo');if(video)video.srcObject=null;}
+  async function startQrCamera() {
+    $('qrError').textContent='';
+    try {const detector=await makeQrDetector();if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera access is not available in this browser. Use manual entry or import an image.');qrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});const video=$('qrVideo');video.srcObject=qrStream;await video.play();qrScanning=true;
+      const scan=async()=>{if(!qrScanning)return;try{const found=await detector.detect(video);if(found.length){const raw=found[0].rawValue;stopQrCamera();$('qrScanDialog').close();try{await openAuthFromQr(raw);}catch(error){$('qrError').textContent=error.message||'That QR code is not supported.';$('qrScanDialog').showModal();}return;}}catch{}qrLoop=setTimeout(scan,300);};scan();
+    } catch(error){stopQrCamera();$('qrError').textContent=error.message||'Could not start the camera. Check browser camera permission.';}
   }
   function logoUrl(entry) {
     const custom=(entry.logoUrl||'').trim();
@@ -155,6 +261,17 @@
   $('unlockForm').addEventListener('submit',unlock);$('unlockBack').addEventListener('click',()=>show('welcome'));$('saveVault').addEventListener('click',saveFile);$('lockVault').addEventListener('click',lock);$('search').addEventListener('input',render);$('addItem').addEventListener('click',newEntry);
   $('itemForm').addEventListener('submit',submitItem);$('closeDialog').addEventListener('click',()=>$('itemDialog').close());$('cancelItem').addEventListener('click',()=>$('itemDialog').close());$('deleteItem').addEventListener('click',()=>{const id=$('entryId').value;if(confirm('Delete this item from the vault?')){state.entries=state.entries.filter(x=>x.id!==id);$('imagePreview').dataset.image='';$('itemDialog').close();render();}});
   $('addCustomField').addEventListener('click',()=>addCustomField());
+  $('openAuthenticator').addEventListener('click',()=>setWorkspace($('authWorkspace').hidden?'auth':'vault'));
+  $('addAuthenticator').addEventListener('click',()=>{$('authMethodError').textContent='';$('authMethodDialog').showModal();});
+  $('methodManual').addEventListener('click',()=>{$('authMethodDialog').close();openAuthenticatorForm();});
+  $('methodGallery').addEventListener('click',()=>{$('authMethodDialog').close();$('authImageInput').click();});
+  $('authImageInput').addEventListener('change',event=>{const file=event.target.files?.[0];event.target.value='';importAuthImage(file);});
+  $('methodScan').addEventListener('click',()=>{$('authMethodDialog').close();$('qrError').textContent='';$('qrScanDialog').showModal();});
+  $('closeAuthMethod').addEventListener('click',()=>$('authMethodDialog').close());
+  $('authenticatorForm').addEventListener('submit',saveAuthenticator);$('closeAuthenticator').addEventListener('click',()=>$('authenticatorDialog').close());$('cancelAuthenticator').addEventListener('click',()=>$('authenticatorDialog').close());
+  $('deleteAuthenticator').addEventListener('click',()=>{const id=$('authId').value;if(confirm('Delete this authenticator account?')){state.authenticators=state.authenticators.filter(x=>x.id!==id);$('authenticatorDialog').close();renderAuthenticators();}});
+  $('toggleAuthSecret').addEventListener('click',()=>{$('authSecret').type=$('authSecret').type==='password'?'text':'password';$('toggleAuthSecret').textContent=$('authSecret').type==='password'?'Show secret':'Hide secret';});
+  $('startQrScan').addEventListener('click',startQrCamera);$('stopQrScan').addEventListener('click',stopQrCamera);$('closeQrScan').addEventListener('click',()=>{stopQrCamera();$('qrScanDialog').close();});$('qrScanDialog').addEventListener('close',stopQrCamera);
   $('category').addEventListener('input',updateSubcategoryOptions);
   $('cloudSetup').addEventListener('click',()=>$('cloudDialog').showModal());$('closeCloud').addEventListener('click',()=>$('cloudDialog').close());$('doneCloud').addEventListener('click',()=>$('cloudDialog').close());
   $('openVaultUrl').addEventListener('click',()=>$('urlDialog').showModal());$('closeUrl').addEventListener('click',()=>$('urlDialog').close());$('cancelUrl').addEventListener('click',()=>$('urlDialog').close());$('urlForm').addEventListener('submit',fetchVaultByUrl);
