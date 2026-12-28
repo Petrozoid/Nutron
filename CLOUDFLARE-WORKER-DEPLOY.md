@@ -7,9 +7,9 @@ The Worker lets Nutron’s GitHub Pages app retrieve public Google Drive, Box, a
 1. Sign in to your Cloudflare account and open **Workers & Pages**.
 2. Select **Create application**, then **Create Worker**. Give it a name such as `nutron-vault-relay` and deploy the starter Worker.
 3. Open the new Worker’s code editor, replace the starter code with all the contents of `cloudflare-worker.js` from this package, then select **Deploy**.
-4. Open the Worker’s `workers.dev` address. It will look like `https://nutron-vault-relay.<your-subdomain>.workers.dev`. Copy that base URL.
-5. Open Nutron at `https://petrozoid.github.io/Nutron/`, choose **Launch web vault**, and paste the Worker base URL into **Cloudflare Worker URL**. Nutron saves that setting in the current browser.
-6. Paste a public Google Drive, Box, or MediaFire share link into **Vault URL** and launch it.
+4. Confirm the Worker deployed successfully in Cloudflare.
+5. Publish the Nutron v1.1.7 app files to GitHub Pages. The Worker address is already configured internally, so people using the app only enter their provider’s share link.
+6. Open Nutron, choose **Launch web vault**, and paste a public Google Drive, Box, or MediaFire share link into **Vault URL**.
 
 Cloudflare may ask you to enable a `workers.dev` subdomain before showing the address. The Worker only accepts requests from the Nutron GitHub Pages site and local Nutron at `127.0.0.1:8765` or `localhost:8765`.
 
