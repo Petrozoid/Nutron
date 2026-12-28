@@ -199,9 +199,13 @@
     } catch(error){$('authError').textContent=error.message||'Could not save this authenticator.';}
   }
   async function makeQrDetector() {
-    if(!('BarcodeDetector' in window))throw Error('This browser does not support built-in QR scanning. Use Chrome or Edge, or enter details manually.');
-    const formats=await BarcodeDetector.getSupportedFormats();if(!formats.includes('qr_code'))throw Error('QR scanning is not supported by this browser. Enter the details manually instead.');
-    return new BarcodeDetector({formats:['qr_code']});
+    if('BarcodeDetector' in window){try{const formats=await BarcodeDetector.getSupportedFormats();if(formats.includes('qr_code'))return new BarcodeDetector({formats:['qr_code']});}catch{}}
+    if(typeof window.jsQR!=='function')throw Error('The QR decoder did not load. Refresh Nutron and try again.');
+    const canvas=document.createElement('canvas'),context=canvas.getContext('2d',{willReadFrequently:true});
+    if(!context)throw Error('QR scanning is not available in this browser.');
+    return {detect:async source=>{const sourceWidth=source.videoWidth||source.naturalWidth||source.width,sourceHeight=source.videoHeight||source.naturalHeight||source.height;if(!sourceWidth||!sourceHeight)return[];
+      const scale=Math.min(1,768/Math.max(sourceWidth,sourceHeight));canvas.width=Math.max(1,Math.floor(sourceWidth*scale));canvas.height=Math.max(1,Math.floor(sourceHeight*scale));context.drawImage(source,0,0,canvas.width,canvas.height);
+      const pixels=context.getImageData(0,0,canvas.width,canvas.height),result=window.jsQR(pixels.data,canvas.width,canvas.height,{inversionAttempts:'attemptBoth'});return result?[{rawValue:result.data}]:[];}};
   }
   async function openAuthFromQr(raw) {const parsed=parseOtpAuth(raw);if(!parsed.secret)throw Error('The QR code does not contain a TOTP secret.');decodeBase32(parsed.secret);openAuthenticatorForm(null,parsed);}
   async function importAuthImage(file) {

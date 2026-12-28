@@ -21,3 +21,8 @@
 ## Nutron v1.1.7
 
 - Removed the Worker address from the user-facing deployment guide. Launch web vault continues to use the built-in address automatically.
+
+## Nutron v1.1.8
+
+- Added a bundled jsQR decoder fallback for camera scanning and QR image import when the browser does not support `BarcodeDetector`.
+- Kept the native `BarcodeDetector` path where the browser supports QR codes.

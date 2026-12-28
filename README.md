@@ -2,7 +2,7 @@
 
 Nutron is a local-first password vault prototype for Windows and mobile. It stores account details, recovery information, links, images, and custom fields in an encrypted vault file you control. You can open the file from your device or cloud storage, and add an extra password layer to individual items. The installable web app stores entries in a portable `.nutron` file. It has no Nutron account or automatic cloud sync. The app header uses the supplied transparent futuristic shield logo over a black-and-purple theme.
 
-Nutron is licensed under the MIT License. See [LICENSE](LICENSE).
+Nutron is licensed under the MIT License. See [LICENSE](LICENSE). QR decoding uses jsQR 1.4.0 under Apache License 2.0; see [jsQR-LICENSE](jsQR-LICENSE).
 
 ## Run on Windows
 
@@ -10,7 +10,7 @@ Install Node.js, then double-click `Run-Nutron.cmd`. Open `http://127.0.0.1:8765
 
 ## Use on mobile with GitHub Pages and Box
 
-GitHub Pages can serve the static app over HTTPS. Create a GitHub repository, then upload these app files to the repository root: `index.html`, `app.js`, `styles.css`, `extras.css`, `manifest.webmanifest`, `sw.js`, and `nutron-logo.png`. In the repository’s **Settings → Pages**, publish from the `main` branch and `/(root)`. Open the Pages address GitHub provides on your phone and choose the browser’s **Add to Home Screen** option.
+GitHub Pages can serve the static app over HTTPS. Create a GitHub repository, then upload these app files to the repository root: `index.html`, `app.js`, `jsQR.js`, `styles.css`, `extras.css`, `manifest.webmanifest`, `sw.js`, and `nutron-logo.png`. In the repository’s **Settings → Pages**, publish from the `main` branch and `/(root)`. Open the Pages address GitHub provides on your phone and choose the browser’s **Add to Home Screen** option.
 
 GitHub Pages sites are publicly available. Upload the Nutron app files only; never upload your `.nutron` vault to the repository. Keep the encrypted vault file in Box. In Nutron, choose **Launch local vault** to select a vault through your phone’s file picker. When Nutron runs locally on Windows, **Launch web vault** can retrieve public Google Drive, Box, and MediaFire share links through the local server. On a static GitHub Pages site, deploy the included Cloudflare Worker using [CLOUDFLARE-WORKER-DEPLOY.md](CLOUDFLARE-WORKER-DEPLOY.md). The Worker address is already built into this Nutron release, so you don’t need to enter it in the app. Links that require signing in or have restricted permissions cannot be fetched. After editing a remote vault, tap **Save file**, then upload the downloaded updated file to Box or your other provider. Cloud edits do not sync automatically.
 
@@ -22,7 +22,7 @@ Entries support an optional title, account name, username, password, multiple em
 
 ## Authenticator
 
-The Authenticator creates standard TOTP codes from a Base32 secret or an `otpauth://totp` URI. It supports add, edit, delete, copy, six- or eight-digit codes, SHA-1/SHA-256/SHA-512, and configurable periods from 10 to 300 seconds. Secrets are stored inside the encrypted vault. QR scanning and gallery image import use the browser’s built-in `BarcodeDetector`; browsers without that API can still add accounts manually or paste an `otpauth://totp` URI.
+The Authenticator creates standard TOTP codes from a Base32 secret or an `otpauth://totp` URI. It supports add, edit, delete, copy, six- or eight-digit codes, SHA-1/SHA-256/SHA-512, and configurable periods from 10 to 300 seconds. Secrets are stored inside the encrypted vault. QR scanning uses the browser’s `BarcodeDetector` when available and a bundled JavaScript decoder otherwise, including in Firefox. Camera access still depends on browser permission. The same decoder supports importing QR images from the gallery.
 
 ## Vault use
 
@@ -33,4 +33,6 @@ The vault file is encrypted with AES-256-GCM. A password is converted to an encr
 ## Limits
 
 This is a prototype, not an audited password manager. The app cannot recover lost passwords. Anyone with access to an unlocked device or a compromised browser may be able to read vault contents. Use a unique strong vault password, lock the app when finished, and keep the vault file backed up. A cloud provider still sees the encrypted file and its size and update times.
+
+
 
