@@ -79,16 +79,23 @@
   }
   async function fetchVaultByUrl(event) {
     event.preventDefault();
-    const input=$('vaultUrl').value.trim(),button=$('fetchVault');$('urlError').textContent='';
+    const input=$('vaultUrl').value.trim(),button=$('fetchVault'),proxyInput=$('cloudProxyUrl').value.trim();$('urlError').textContent='';
     let remote;
     try {remote=new URL(input);if(remote.protocol!=='https:')throw Error('Use an HTTPS URL.');}
     catch(error){$('urlError').textContent=error.message==='Use an HTTPS URL.'?error.message:'Enter a valid HTTPS URL.';return;}
+    let proxyEndpoint='';
+    if(proxyInput){try{const base=new URL(proxyInput);if(base.protocol!=='https:')throw Error();proxyEndpoint=new URL('/download-vault',base).href;localStorage.setItem('nutronCloudProxyUrl',base.origin);}
+      catch{$('urlError').textContent='Enter the HTTPS workers.dev URL from your deployed Cloudflare Worker.';return;}}
+    else localStorage.removeItem('nutronCloudProxyUrl');
     button.disabled=true;button.textContent='Fetching…';
     try {
       let response=null, name='remote-vault.nutron';
-      try {const proxied=await fetch('/download-vault',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:remote.href}),cache:'no-store'});
-        if(proxied.status!==404){response=proxied;if(!response.ok){let detail='Could not download that vault.';try{detail=(await response.json()).error||detail;}catch{}throw Error(detail);}const disposition=response.headers.get('content-disposition')||'',match=disposition.match(/filename="?([^";]+)"?/i);if(match)name=match[1];}
-      }catch(error){if(error.message!=='Failed to fetch'&&!error.message.includes('NetworkError'))throw error;}
+      const endpoints=[...(proxyEndpoint?[proxyEndpoint]:[]),new URL('download-vault',location.href).href];
+      for(const endpoint of endpoints){try{const proxied=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:remote.href}),cache:'no-store'});
+          if(proxied.status===404||proxied.status===405)continue;
+          response=proxied;if(!response.ok){let detail='Could not download that vault.';try{detail=(await response.json()).error||detail;}catch{}throw Error(detail);}
+          const disposition=response.headers.get('content-disposition')||'',match=disposition.match(/filename="?([^";]+)"?/i);if(match)name=match[1];break;
+        }catch(error){if(error instanceof TypeError||error.message==='Failed to fetch'||error.message.includes('NetworkError'))continue;throw error;}}
       if(!response){response=await fetch(remote.href,{mode:'cors',credentials:'omit',cache:'no-store'});if(!response.ok)throw Error(`The server returned ${response.status}.`);if(new URL(response.url).protocol!=='https:')throw Error('The download did not stay on HTTPS.');const last=decodeURIComponent(new URL(response.url).pathname.split('/').pop()||'');name=last||name;}
       const blob=await response.blob();if(blob.size>100*1024*1024)throw Error('Vault files must be 100 MB or smaller.');
       name=/\.nutron$/i.test(name)?name:'remote-vault.nutron';
@@ -291,7 +298,7 @@
   $('toggleAuthSecret').addEventListener('click',()=>{$('authSecret').type=$('authSecret').type==='password'?'text':'password';$('toggleAuthSecret').textContent=$('authSecret').type==='password'?'Show secret':'Hide secret';});
   $('startQrScan').addEventListener('click',startQrCamera);$('stopQrScan').addEventListener('click',stopQrCamera);$('closeQrScan').addEventListener('click',()=>{stopQrCamera();$('qrScanDialog').close();});$('qrScanDialog').addEventListener('close',stopQrCamera);
   $('cloudSetup').addEventListener('click',()=>$('cloudDialog').showModal());$('closeCloud').addEventListener('click',()=>$('cloudDialog').close());$('doneCloud').addEventListener('click',()=>$('cloudDialog').close());
-  $('openVaultUrl').addEventListener('click',()=>$('urlDialog').showModal());$('closeUrl').addEventListener('click',()=>$('urlDialog').close());$('cancelUrl').addEventListener('click',()=>$('urlDialog').close());$('urlForm').addEventListener('submit',fetchVaultByUrl);
+  $('openVaultUrl').addEventListener('click',()=>{$('cloudProxyUrl').value=localStorage.getItem('nutronCloudProxyUrl')||'';$('urlDialog').showModal();});$('closeUrl').addEventListener('click',()=>$('urlDialog').close());$('cancelUrl').addEventListener('click',()=>$('urlDialog').close());$('urlForm').addEventListener('submit',fetchVaultByUrl);
   $('secondLayer').addEventListener('change',e=>{$('secondFields').hidden=!e.target.checked;$('secondPassword').required=e.target.checked;});$('image').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')||f.size>8*1024*1024){alert('Choose an image of 8 MB or smaller.');e.target.value='';return;}const r=new FileReader();r.onload=()=>{const img=document.createElement('img');img.src=r.result;$('imagePreview').replaceChildren(img);$('imagePreview').dataset.image=r.result;};r.readAsDataURL(f);});
   $('logoImage').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')||f.type==='image/svg+xml'||f.size>4*1024*1024){alert('Choose a PNG, JPEG, GIF, WebP, or icon image up to 4 MB.');e.target.value='';return;}const r=new FileReader();r.onload=()=>{const img=document.createElement('img');img.src=r.result;img.alt='Custom site icon preview';$('logoImagePreview').replaceChildren(img);$('logoImagePreview').dataset.image=r.result;};r.readAsDataURL(f);});$('clearLogoImage').addEventListener('click',()=>{$('logoImage').value='';$('logoImagePreview').replaceChildren();$('logoImagePreview').dataset.image='';});
   $('togglePassword').addEventListener('click',()=>{$('password').type=$('password').type==='password'?'text':'password';$('togglePassword').textContent=$('password').type==='password'?'Show password':'Hide password';});$('protectedForm').addEventListener('submit',openProtected);$('closeProtected').addEventListener('click',()=>$('protectedDialog').close());
