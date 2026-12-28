@@ -26,3 +26,7 @@
 
 - Added a bundled jsQR decoder fallback for camera scanning and QR image import when the browser does not support `BarcodeDetector`.
 - Kept the native `BarcodeDetector` path where the browser supports QR codes.
+
+## Nutron v1.1.9
+
+- Added a default browser-tab favicon and installed-app icon using only the N inside the shield.
