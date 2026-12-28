@@ -1,33 +1,22 @@
-# Nutron v1.1.0–v1.1.1 Release Notes
+𝑾𝒉𝒂𝒕'𝒔 𝒏𝒆𝒘
 
-## Nutron v1.1.0
 
-- Removed Category and Subcategory from vault entries.
-- Website link is required. If Entry Title is blank, Nutron fills it with the website hostname.
-- Nutron detects a logo from the account website and saves the downloaded icon in the encrypted vault when the browser allows it.
-- Removed Passkey notes or backup text and Recovery Email.
-- Added multiple email addresses with an **Add another email** option.
-- Added multiple recovery information items. Each item can be a Recovery code, Recovery key, Passphrase, Backup code, or Backup key.
-- Existing email and recovery code data are carried forward when the entry is edited.
 
-## Nutron v1.1.1
 
-- Changed the visible **Emails** label to **Email**. No other app changes were made in this version.
 
-## Logo note
 
-Logo downloads depend on the browser and favicon service allowing the image to be fetched. When a logo cannot be embedded, Nutron keeps the favicon URL for display.
 
-## Nutron v1.1.2
+* Entry and authenticator changes are encrypted and saved automatically to a local vault opened or saved through a browser with writable file access, such as current Chrome and Edge.
 
-- Automatically encrypts and saves entry and authenticator changes to a local vault opened or saved through a browser with writable file access.
-- Keeps **Save file** available for remote vaults and browsers without writable file access.
 
-## Nutron v1.1.3
 
-- Added an optional custom site icon image for each vault entry. The selected icon is stored inside the encrypted vault and displayed on the entry card.
+* New vaults need an initial Save file to choose a destination. Other browsers and remote vaults can still use Save file to download an updated copy.
 
-## Nutron v1.1.4
 
-- Added a local server download relay for public Google Drive, Box, and MediaFire share links, avoiding browser CORS blocks when Nutron is run locally.
-- Added clearer errors for links that require sign-in, permissions, or resolve to a preview page instead of a vault download.
+
+* Added an optional custom icon image for each vault entry. Custom icons are stored inside the encrypted vault and displayed on the entry card. They can be removed to return to the detected favicon.
+
+
+
+* When Nutron runs locally, Launch web vault can fetch public Google Drive, Box, and MediaFire share links through Nutron’s local server, avoiding browser CORS blocks. Links that require account sign-in or restricted permissions cannot be fetched this way. Changes to a remote vault do not sync back automatically. Use Save file and upload the updated vault to the provider.
+

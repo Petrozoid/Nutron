@@ -1,6 +1,6 @@
 # Nutron Vault
 
-Nutron is a local-first password vault prototype for Windows and mobile. It stores account details, recovery information, links, images, and custom fields in an encrypted vault file you control. You can open the file from your device or cloud storage, and add an extra password layer to individual items. The installable web app stores entries in a portable `.nutron` file. It has no Nutron account or automatic cloud sync. Earlier StillKey `.stillkey` vault files remain readable. The app header uses the supplied transparent futuristic shield logo over a black-and-purple theme.
+Nutron is a local-first password vault prototype for Windows and mobile. It stores account details, recovery information, links, images, and custom fields in an encrypted vault file you control. You can open the file from your device or cloud storage, and add an extra password layer to individual items. The installable web app stores entries in a portable `.nutron` file. It has no Nutron account or automatic cloud sync. The app header uses the supplied transparent futuristic shield logo over a black-and-purple theme.
 
 Nutron is licensed under the MIT License. See [LICENSE](LICENSE).
 
@@ -33,3 +33,4 @@ The vault file is encrypted with AES-256-GCM. A password is converted to an encr
 ## Limits
 
 This is a prototype, not an audited password manager. The app cannot recover lost passwords. Anyone with access to an unlocked device or a compromised browser may be able to read vault contents. Use a unique strong vault password, lock the app when finished, and keep the vault file backed up. A cloud provider still sees the encrypted file and its size and update times.
+
