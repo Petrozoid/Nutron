@@ -1,5 +1,10 @@
 # Nutron Release Notes
 
+## Nutron v1.2.6
+
+- Added an Authenticator search field that filters saved accounts by account name or issuer.
+- Clarified in the Read Me that Nutron tries to retrieve website icons, supports manual icon upload when retrieval fails, and reuses manually selected icons for matching websites.
+
 ## Nutron v1.2.5
 
 - Added direct-file autosave browser recommendations and clear status guidance to the in-app Read Me and README.

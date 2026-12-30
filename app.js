@@ -154,9 +154,11 @@
     if(showAuth){renderAuthenticators();startAuthTicker();}else stopAuthTicker();
   }
   function renderAuthenticators() {
-    const list=$('authItems');list.replaceChildren();
+    const list=$('authItems'),query=$('authSearch').value.trim().toLowerCase();list.replaceChildren();
     if(!state.authenticators.length){const empty=document.createElement('div');empty.className='authempty';empty.textContent='No authenticator accounts yet. Add one by scanning a QR code, choosing an image, or entering its details.';list.append(empty);return;}
-    for(const auth of state.authenticators){
+    const matches=state.authenticators.filter(auth=>!query||[auth.account,auth.issuer].some(value=>(value||'').toLowerCase().includes(query)));
+    if(!matches.length){const empty=document.createElement('div');empty.className='authempty';empty.textContent='No matching authenticator accounts. Try another account name or issuer.';list.append(empty);return;}
+    for(const auth of matches){
       const card=document.createElement('article');card.className='authcard';card.dataset.authId=auth.id;
       const head=document.createElement('div');head.className='authcardhead';const identity=document.createElement('div');identity.className='authidentity';const logo=document.createElement('div');logo.className='authlogo';logo.textContent=(auth.issuer||auth.account||'A').trim().slice(0,1).toUpperCase();if(auth.iconUrl){const img=document.createElement('img');img.src=auth.iconUrl;img.alt='';img.onerror=()=>img.remove();logo.replaceChildren(img);}const names=document.createElement('div');names.style.minWidth='0';const account=document.createElement('div');account.className='authaccount';account.textContent=auth.account||'Authenticator';const issuer=document.createElement('div');issuer.className='authissuer';issuer.textContent=auth.issuer||'';names.append(account,issuer);identity.append(logo,names);head.append(identity);card.append(head);
       const code=document.createElement('div');code.className='authcode';code.textContent='······';const timer=document.createElement('div');timer.className='authtimer';timer.textContent='Loading code…';card.append(code,timer);
@@ -294,6 +296,7 @@
   $('addCustomField').addEventListener('click',()=>addCustomField());
   $('addEmail').addEventListener('click',()=>addEmail());
   $('openAuthenticator').addEventListener('click',()=>setWorkspace($('authWorkspace').hidden?'auth':'vault'));
+  $('authSearch').addEventListener('input',renderAuthenticators);
   $('addAuthenticator').addEventListener('click',()=>{$('authMethodError').textContent='';$('authMethodDialog').showModal();});
   $('methodManual').addEventListener('click',()=>{$('authMethodDialog').close();openAuthenticatorForm();});
   $('methodGallery').addEventListener('click',()=>{$('authMethodDialog').close();$('authImageInput').click();});

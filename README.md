@@ -5,9 +5,9 @@ Nutron is a local-first password vault prototype for Windows and mobile. It stor
 ## Features
 
 - Save usernames, passwords, multiple email addresses, phone numbers, website links, recovery codes or keys, passphrases, notes, images, and custom fields.
-- Manually add a site icon when a website icon cannot be detected. Nutron remembers it in the encrypted vault and reuses it for entries on the same website, including additional Gmail accounts.
+- Nutron tries to retrieve a website icon automatically. If it cannot, manually add one; Nutron stores it in the encrypted vault and reuses it for entries on the same website, including additional Gmail accounts.
 - Add an optional second password layer to individual entries. Their titles remain visible after the main vault is unlocked.
-- Use the built-in Authenticator to create rotating TOTP codes from a Base32 secret, an `otpauth://totp` URI, a camera-scanned QR code, or a QR image. It supports six- or eight-digit codes, SHA-1/SHA-256/SHA-512, and configurable periods from 10 to 300 seconds.
+- Use the built-in Authenticator to create rotating TOTP codes from a Base32 secret, an `otpauth://totp` URI, a camera-scanned QR code, or a QR image. Search saved authenticator entries by account name or issuer. It supports six- or eight-digit codes, SHA-1/SHA-256/SHA-512, and configurable periods from 10 to 300 seconds.
 - Copy passwords and open saved email addresses, phone numbers, and website links from entry cards.
 
 ## Local vaults
@@ -34,7 +34,7 @@ Authenticator secrets are stored inside the encrypted vault, and codes are calcu
 
 The vault uses AES-256-GCM encryption. Nutron derives an encryption key from the vault password with PBKDF2-HMAC-SHA-256 using 310,000 iterations and a random salt. An item protected with a second password has a separate AES-256-GCM encryption layer and salt. Nutron writes encrypted vault files and does not create an automatic browser storage copy of entry data. While the vault is unlocked, its contents are decrypted in the browser so the app can display and edit them. The service worker caches app files for offline use, not vault entries.
 
-Use a long, unique vault password on a trusted, updated device and browser. Do not share the password. Lock the vault when finished, keep an encrypted backup in a place you control, and never upload a `.nutron` vault to a public website repository. A cloud provider can still see the encrypted file, its size, and when it changes. Icon lookups can contact the website that supplies the icon.
+Use a long, unique vault password on a trusted, updated device and browser. Do not share the password. Lock the vault when finished, keep an encrypted backup in a place you control, and never upload a `.nutron` vault to a public website repository. A cloud provider can still see the encrypted file, its size, and when it changes. Automatic icon retrieval may contact Google and the website that supplies the icon.
 
 Nutron is a prototype and has not had an independent security audit. Encryption helps protect a file at rest, but does not protect against malware, a compromised browser or device, a weak or exposed password, or someone using an already unlocked session. No software can promise absolute security.
 

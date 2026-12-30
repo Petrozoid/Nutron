@@ -1,4 +1,4 @@
-const CACHE='nutron-v11';
+const CACHE='nutron-v12';
 const ASSETS=['./','./index.html','./styles.css','./extras.css','./app.js','./jsQR.js','./manifest.webmanifest','./nutron-logo.png','./nutron-icon.png'];
 self.addEventListener('install',event=>event.waitUntil(Promise.all([caches.open(CACHE).then(cache=>cache.addAll(ASSETS)),self.skipWaiting()])));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('nutron-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
