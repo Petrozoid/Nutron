@@ -14,6 +14,8 @@ Nutron is a local-first password vault prototype for Windows and mobile. It stor
 
 Choose **Launch local vault** to open a vault file from the device. Nutron autosaves an encrypted browser copy in IndexedDB. This can restore edits when the same vault is reopened in the same browser. In browsers with writable file access, Nutron also saves changes directly to the opened local file. In other browsers, use **Save file** to download the updated vault.
 
+On Windows, run Nutron locally with `Run-Nutron.cmd`, then open `http://127.0.0.1:8765`; no internet connection is needed. On mobile, Nutron can work offline after the web app has loaded successfully once and been cached by the browser. Choose **Launch local vault** and select the vault file from the device. The mobile file picker and offline behavior vary by browser, so keep a separate backup. **Launch web vault** needs a connection to fetch a vault from a cloud link.
+
 ## Remote and cloud vaults
 
 Choose **Launch web vault** to fetch a public HTTPS share or download link from a supported provider. Links that require sign-in, are private, or lead to a preview page instead of the vault download may not work. Nutron autosaves edits as an encrypted copy in the current browser, but that does not write changes back to Google Drive, Box, MediaFire, or another cloud provider. Use **Save file**, then upload the downloaded updated file to the provider. Use one device at a time for the same cloud file to reduce conflicting copies, and keep a separate backup.
