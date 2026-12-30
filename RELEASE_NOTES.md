@@ -1,5 +1,17 @@
 # Nutron Release Notes
 
+## Nutron v1.2.5
+
+- Added direct-file autosave browser recommendations and clear status guidance to the in-app Read Me and README.
+- Documented that Chrome and Edge are the recommended browsers, while Firefox, Safari/iOS, UC Browser, and Brave’s default configuration do not reliably provide writable file access.
+
+## Nutron v1.2.4
+
+- Removed encrypted IndexedDB autosave and recovery of vault entries from browser storage.
+- Autosaves changes directly into the opened local `.nutron` file when the browser grants writable file access.
+- Shows a clear save reminder for new vaults, remote vaults, and browsers without writable file access; use **Save file** to create or export the updated vault.
+- Clarified that remote share links cannot write changes back to cloud providers without provider-specific authorization.
+
 ## Nutron v1.2.3
 
 - Replaced the **Cloud & Box setup** button with an in-app **Read Me** guide.

@@ -12,13 +12,19 @@ Nutron is a local-first password vault prototype for Windows and mobile. It stor
 
 ## Local vaults
 
-Choose **Launch local vault** to open a vault file from the device. Nutron autosaves an encrypted browser copy in IndexedDB. This can restore edits when the same vault is reopened in the same browser. In browsers with writable file access, Nutron also saves changes directly to the opened local file. In other browsers, use **Save file** to download the updated vault.
+Choose **Launch local vault** with a browser file picker that grants write access. In supported browsers, Nutron autosaves changes directly into the opened `.nutron` file. Nutron does not keep an automatic browser storage copy of your entry data. If the browser does not support writable file access, use **Save file** to export changes; autosaving into the original file is not available in that browser. When creating a new vault, choose **Save file** to create its file before relying on direct autosave.
+
+### Browser recommendation for direct file autosave
+
+Use the latest **Google Chrome** or **Microsoft Edge** for the most reliable direct-to-file autosave. Recent desktop **Opera** versions also support the required file picker APIs. Chrome on Android supports them in recent versions, but mobile file-picker behavior can vary. **Brave** may have file access disabled by default; enabling experimental browser flags is not recommended for a password vault. **Firefox**, **Safari including iPhone/iPad Safari**, and **UC Browser for Android** do not currently provide the required `showOpenFilePicker()` support. Check the current browser support for [`showOpenFilePicker()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/showOpenFilePicker) and [`showSaveFilePicker()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/showSaveFilePicker), because support can change by browser version and device.
+
+Nutron also shows the current save method under the vault title. If it says changes autosave directly to the vault file, the browser granted writable file access. If it says **Save file**, changes are not yet saved to the vault file; use that button after edits. Browsers without writable file access can still open and edit a vault, but they cannot silently overwrite the selected file.
 
 On Windows, run Nutron locally with `Run-Nutron.cmd`, then open `http://127.0.0.1:8765`; no internet connection is needed. On mobile, Nutron can work offline after the web app has loaded successfully once and been cached by the browser. Choose **Launch local vault** and select the vault file from the device. The mobile file picker and offline behavior vary by browser, so keep a separate backup. **Launch web vault** needs a connection to fetch a vault from a cloud link.
 
 ## Remote and cloud vaults
 
-Choose **Launch web vault** to fetch a public HTTPS share or download link from a supported provider. Links that require sign-in, are private, or lead to a preview page instead of the vault download may not work. Nutron autosaves edits as an encrypted copy in the current browser, but that does not write changes back to Google Drive, Box, MediaFire, or another cloud provider. Use **Save file**, then upload the downloaded updated file to the provider. Use one device at a time for the same cloud file to reduce conflicting copies, and keep a separate backup.
+Choose **Launch web vault** to fetch a public HTTPS share or download link from a supported provider. Links that require sign-in, are private, or lead to a preview page instead of the vault download may not work. A share link allows Nutron to download the file, but does not grant permission to write back to Google Drive, Box, MediaFire, or another provider. Remote changes are not autosaved to the cloud or browser storage. Use **Save file**, then upload the updated file to the provider. Use one device at a time for the same cloud file to reduce conflicting copies, and keep a separate backup.
 
 ## Authenticator
 
@@ -26,7 +32,7 @@ Authenticator secrets are stored inside the encrypted vault, and codes are calcu
 
 ## Security and privacy
 
-The vault uses AES-256-GCM encryption. Nutron derives an encryption key from the vault password with PBKDF2-HMAC-SHA-256 using 310,000 iterations and a random salt. An item protected with a second password has a separate AES-256-GCM encryption layer and salt. Browser autosave is encrypted before it is stored in IndexedDB. While the vault is unlocked, its contents are decrypted in the browser so the app can display and edit them.
+The vault uses AES-256-GCM encryption. Nutron derives an encryption key from the vault password with PBKDF2-HMAC-SHA-256 using 310,000 iterations and a random salt. An item protected with a second password has a separate AES-256-GCM encryption layer and salt. Nutron writes encrypted vault files and does not create an automatic browser storage copy of entry data. While the vault is unlocked, its contents are decrypted in the browser so the app can display and edit them. The service worker caches app files for offline use, not vault entries.
 
 Use a long, unique vault password on a trusted, updated device and browser. Do not share the password. Lock the vault when finished, keep an encrypted backup in a place you control, and never upload a `.nutron` vault to a public website repository. A cloud provider can still see the encrypted file, its size, and when it changes. Icon lookups can contact the website that supplies the icon.
 

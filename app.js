@@ -70,9 +70,6 @@
     const box=await encryptBytes(enc.encode(JSON.stringify({entries:state.entries,authenticators:state.authenticators,siteIcons:state.siteIcons})),password);
     return JSON.stringify({format:FORMAT,vaultId:state.vaultId,savedAt:Date.now(),...box},null,2);
   }
-  function openAutosaveDb(){return new Promise((resolve,reject)=>{if(!('indexedDB' in window)){reject(Error('Browser storage is unavailable.'));return;}const request=indexedDB.open('nutron-autosaves',1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('vaults'))request.result.createObjectStore('vaults',{keyPath:'id'});};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||Error('Could not open browser storage.'));});}
-  async function getBrowserAutosave(id){const db=await openAutosaveDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vaults','readonly'),request=tx.objectStore('vaults').get(id);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error||Error('Could not read the browser autosave.'));tx.oncomplete=()=>db.close();tx.onerror=()=>{db.close();reject(tx.error||Error('Could not read the browser autosave.'));};});}
-  async function putBrowserAutosave(id,text,savedAt){const db=await openAutosaveDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vaults','readwrite');tx.objectStore('vaults').put({id,fileName:state.fileName,text,savedAt});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error||Error('Could not save an encrypted browser copy.'));};tx.onabort=()=>{db.close();reject(tx.error||Error('Could not save an encrypted browser copy.'));};});}
   function readFile(file) {
     return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsText(file);});
   }
@@ -107,31 +104,27 @@
   function createVault() {
     const p=prompt('Create a strong vault password (12 or more characters). You’ll need it every time you open the vault.');
     if(!p) return; if(p.length<12){alert('Use at least 12 characters for the vault password.');return;}
-    vaultHandle=null;state.entries=[];state.authenticators=[];state.siteIcons={};state.vaultPassword=p;state.vaultId=crypto.randomUUID();state.fileName='my-nutron-vault.nutron';setWorkspace('vault');render();show('app');setSaveStatus('Autosaving in this browser…');scheduleAutosave();
+    vaultHandle=null;state.entries=[];state.authenticators=[];state.siteIcons={};state.vaultPassword=p;state.vaultId=crypto.randomUUID();state.fileName='my-nutron-vault.nutron';setWorkspace('vault');render();show('app');setSaveStatus('Choose Save file to create the vault file.');
   }
   async function unlock(e) {
     e.preventDefault(); const p=$('masterPassword').value;
-    try {const bytes=await decryptBytes(state.box,p);let data=JSON.parse(dec.decode(bytes));if(!Array.isArray(data.entries))throw Error();let recovered=false;
-      try{const saved=await getBrowserAutosave(state.vaultId);if(saved&&saved.savedAt>(state.box.savedAt||0)){const savedBox=JSON.parse(saved.text),savedData=JSON.parse(dec.decode(await decryptBytes(savedBox,p)));if(Array.isArray(savedData.entries)){data=savedData;recovered=true;}}}catch{}
-      state.entries=data.entries.map(entry=>{if(entry.protected)return entry;const {passcode,recoveryKeys,...clean}=entry;return clean;});state.authenticators=Array.isArray(data.authenticators)?data.authenticators:[];state.siteIcons={...(data.siteIcons||{})};for(const entry of state.entries){const key=siteIconKey(entry.url);if(key&&entry.logoImage&&!state.siteIcons[key])state.siteIcons[key]=entry.logoImage;}state.vaultPassword=p;setSaveStatus(recovered?'Recovered the latest browser autosave.':'Autosaving changes in this browser.');setWorkspace('vault');render();show('app');}
+    try {const bytes=await decryptBytes(state.box,p);const data=JSON.parse(dec.decode(bytes));if(!Array.isArray(data.entries))throw Error();
+      state.entries=data.entries.map(entry=>{if(entry.protected)return entry;const {passcode,recoveryKeys,...clean}=entry;return clean;});state.authenticators=Array.isArray(data.authenticators)?data.authenticators:[];state.siteIcons={...(data.siteIcons||{})};for(const entry of state.entries){const key=siteIconKey(entry.url);if(key&&entry.logoImage&&!state.siteIcons[key])state.siteIcons[key]=entry.logoImage;}state.vaultPassword=p;setSaveStatus(vaultHandle?'Changes autosave directly to this vault file.':'Not saved to the vault file yet. Choose Save file to keep changes.');setWorkspace('vault');render();show('app');}
     catch{$('unlockError').textContent='Could not unlock this vault. Check the password and try again.';}
   }
-  function saveFile() {
+  async function saveFile() {
     if(!state.vaultPassword)return;
-    (async()=>{try{let text=await sealVault(state.vaultPassword);
+    try{if(autosaveTimer){clearTimeout(autosaveTimer);autosaveTimer=null;}await autosaveQueue;let text=await sealVault(state.vaultPassword);
       if(vaultHandle){await writeVaultHandle(text);return;}
       if(window.showSaveFilePicker){try{vaultHandle=await window.showSaveFilePicker({suggestedName:state.fileName||'my-nutron-vault.nutron',types:[{description:'Nutron encrypted vault',accept:{'application/vnd.nutron+json':['.nutron']}}]});state.fileName=vaultHandle.name;text=await sealVault(state.vaultPassword);await writeVaultHandle(text);return;}catch(error){if(error.name==='AbortError')return;}}
-      const blob=new Blob([text],{type:'application/vnd.nutron+json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=state.fileName||'my-nutron-vault.nutron';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setSaveStatus('Downloaded.');
-    }catch(error){setSaveStatus('Save failed. Use Save file to retry.');alert('Could not encrypt or write this vault. Use Save file to retry.');}})();
+      const blob=new Blob([text],{type:'application/vnd.nutron+json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=state.fileName||'my-nutron-vault.nutron';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setSaveStatus('Downloaded. Replace your local file or upload this copy to the cloud.');
+    }catch(error){setSaveStatus('Save failed. Use Save file to retry.');alert('Could not encrypt or write this vault. Use Save file to retry.');}
   }
   function setSaveStatus(text){const status=$('saveStatus');if(status)status.textContent=text;}
-  async function writeVaultHandle(text){const writable=await vaultHandle.createWritable();await writable.write(text);await writable.close();setSaveStatus('All changes saved.');}
-  function scheduleAutosave(){if(!state.vaultPassword||!state.vaultId)return;clearTimeout(autosaveTimer);setSaveStatus('Saving…');autosaveTimer=setTimeout(()=>{autosaveQueue=autosaveQueue.then(async()=>{if(!state.vaultPassword||!state.vaultId)return;const vaultId=state.vaultId,password=state.vaultPassword,handle=vaultHandle,text=await sealVault(password);if(state.vaultId!==vaultId||!state.vaultPassword)return;const savedAt=JSON.parse(text).savedAt;let browserSaved=false,fileSaved=false;
-      try{await putBrowserAutosave(vaultId,text,savedAt);browserSaved=true;}catch{}
-      if(handle&&vaultHandle===handle){try{await writeVaultHandle(text);fileSaved=true;}catch{}}
-      setSaveStatus(fileSaved?'Saved to vault file and this browser.':browserSaved?'Autosaved in this browser. Use Save file to update the source vault.':'Autosave storage is unavailable. Use Save file to keep these changes.');
-    }).catch(()=>setSaveStatus('Autosave failed. Use Save file to keep these changes.'));},350);}
-  function lock() { stopAuthTicker();clearTimeout(autosaveTimer);state.entries=[];state.authenticators=[];state.siteIcons={};state.vaultPassword=null;state.vaultId=null;state.box=null;setWorkspace('vault');show('welcome');render(); }
+  async function writeVaultHandle(text){const writable=await vaultHandle.createWritable();try{await writable.write(text);await writable.close();setSaveStatus('All changes saved to the vault file.');}catch(error){try{await writable.abort();}catch{}throw error;}}
+  function writeCurrentVault(){const vaultId=state.vaultId,handle=vaultHandle,password=state.vaultPassword;if(!vaultId||!handle||!password)return Promise.resolve();autosaveQueue=autosaveQueue.catch(()=>{}).then(async()=>{if(state.vaultId!==vaultId||vaultHandle!==handle||!state.vaultPassword)return;const text=await sealVault(password);if(state.vaultId!==vaultId||vaultHandle!==handle||!state.vaultPassword)return;await writeVaultHandle(text);});return autosaveQueue;}
+  function scheduleAutosave(){if(!state.vaultPassword||!state.vaultId)return;clearTimeout(autosaveTimer);if(!vaultHandle){setSaveStatus('Not saved to the vault file yet. Choose Save file to keep changes.');return;}setSaveStatus('Saving to the vault file…');autosaveTimer=setTimeout(()=>{autosaveTimer=null;writeCurrentVault().catch(()=>setSaveStatus('Could not autosave to the vault file. Choose Save file to keep changes.'));},350);}
+  async function lock() { stopAuthTicker();if(autosaveTimer){clearTimeout(autosaveTimer);autosaveTimer=null;}if(vaultHandle&&state.vaultPassword){try{await writeCurrentVault();}catch{setSaveStatus('Could not save changes. Keep the vault open and choose Save file.');alert('Nutron could not save the latest changes to the vault file. The vault is still open; choose Save file to retry.');return;}}state.entries=[];state.authenticators=[];state.siteIcons={};state.vaultPassword=null;state.vaultId=null;state.box=null;setWorkspace('vault');show('welcome');render(); }
   function render() {
     const q=$('search').value.trim().toLowerCase(), items=$('items'); items.replaceChildren();
     const entries=state.entries.filter(x=>(x.title||'').toLowerCase().includes(q)||(x.username||'').toLowerCase().includes(q)||(x.emails||[x.email,x.recoveryEmail].filter(Boolean)).some(email=>email.toLowerCase().includes(q))||(x.accountName||'').toLowerCase().includes(q)||(x.siteName||'').toLowerCase().includes(q));
