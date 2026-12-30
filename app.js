@@ -14,7 +14,7 @@
   const categoryGlyphs = {'Banks':'🏦','Online Accounts':'🌐','Email':'✉','Emails':'✉','Cloud':'☁','Home':'⌂','Link in Bio':'🔗','Subcriptions':'✦'};
   const $ = id => document.getElementById(id);
   const screens = ['welcome','unlock','app'];
-  const state = { entries: [], authenticators: [], vaultPassword: null, fileName: 'my-nutron-vault.nutron', editingProtected: false, revealedPassword: false };
+  const state = { entries: [], authenticators: [], siteIcons: {}, vaultPassword: null, vaultId: null, fileName: 'my-nutron-vault.nutron', editingProtected: false, revealedPassword: false };
   let authInterval=null, authTickBusy=false;
   let vaultHandle=null, autosaveTimer=null, autosaveQueue=Promise.resolve();
   const enc = new TextEncoder(), dec = new TextDecoder();
@@ -67,15 +67,18 @@
     return String(binary%(10**digits)).padStart(digits,'0');
   }
   async function sealVault(password) {
-    const box=await encryptBytes(enc.encode(JSON.stringify({entries:state.entries,authenticators:state.authenticators})),password);
-    return JSON.stringify({format:FORMAT,...box},null,2);
+    const box=await encryptBytes(enc.encode(JSON.stringify({entries:state.entries,authenticators:state.authenticators,siteIcons:state.siteIcons})),password);
+    return JSON.stringify({format:FORMAT,vaultId:state.vaultId,savedAt:Date.now(),...box},null,2);
   }
+  function openAutosaveDb(){return new Promise((resolve,reject)=>{if(!('indexedDB' in window)){reject(Error('Browser storage is unavailable.'));return;}const request=indexedDB.open('nutron-autosaves',1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('vaults'))request.result.createObjectStore('vaults',{keyPath:'id'});};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||Error('Could not open browser storage.'));});}
+  async function getBrowserAutosave(id){const db=await openAutosaveDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vaults','readonly'),request=tx.objectStore('vaults').get(id);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error||Error('Could not read the browser autosave.'));tx.oncomplete=()=>db.close();tx.onerror=()=>{db.close();reject(tx.error||Error('Could not read the browser autosave.'));};});}
+  async function putBrowserAutosave(id,text,savedAt){const db=await openAutosaveDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vaults','readwrite');tx.objectStore('vaults').put({id,fileName:state.fileName,text,savedAt});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error||Error('Could not save an encrypted browser copy.'));};tx.onabort=()=>{db.close();reject(tx.error||Error('Could not save an encrypted browser copy.'));};});}
   function readFile(file) {
     return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsText(file);});
   }
   async function openFile(file, handle=null) {
     try { const data=JSON.parse(await readFile(file)); if((data.format!==FORMAT&&data.format!==OLD_FORMAT)||!data.salt||!data.ciphertext) throw Error('This is not a Nutron vault file.');
-      vaultHandle=handle; state.fileName=file.name; state.box=data; state.entries=[]; state.authenticators=[]; setWorkspace('vault'); $('unlockHint').textContent=`Unlock ${file.name} with its vault password.`; $('unlockError').textContent=''; $('masterPassword').value=''; show('unlock'); $('masterPassword').focus();
+      vaultHandle=handle; state.fileName=file.name; state.box=data; state.vaultId=data.vaultId||`${data.format}-${data.salt}`; state.entries=[]; state.authenticators=[]; state.siteIcons={}; setWorkspace('vault'); $('unlockHint').textContent=`Unlock ${file.name} with its vault password.`; $('unlockError').textContent=''; $('masterPassword').value=''; show('unlock'); $('masterPassword').focus();
     } catch(e) { alert(e.message==='This is not a Nutron vault file.'?e.message:'Could not read that vault file.'); }
   }
   async function fetchVaultByUrl(event) {
@@ -104,11 +107,13 @@
   function createVault() {
     const p=prompt('Create a strong vault password (12 or more characters). You’ll need it every time you open the vault.');
     if(!p) return; if(p.length<12){alert('Use at least 12 characters for the vault password.');return;}
-    vaultHandle=null;state.entries=[];state.authenticators=[];state.vaultPassword=p;state.fileName='my-nutron-vault.nutron';setWorkspace('vault');render();show('app');
+    vaultHandle=null;state.entries=[];state.authenticators=[];state.siteIcons={};state.vaultPassword=p;state.vaultId=crypto.randomUUID();state.fileName='my-nutron-vault.nutron';setWorkspace('vault');render();show('app');setSaveStatus('Autosaving in this browser…');scheduleAutosave();
   }
   async function unlock(e) {
     e.preventDefault(); const p=$('masterPassword').value;
-    try {const bytes=await decryptBytes(state.box,p);const data=JSON.parse(dec.decode(bytes));if(!Array.isArray(data.entries))throw Error();state.entries=data.entries.map(entry=>{if(entry.protected)return entry;const {passcode,recoveryKeys,...clean}=entry;return clean;});state.authenticators=Array.isArray(data.authenticators)?data.authenticators:[];state.vaultPassword=p;setSaveStatus(vaultHandle?'Automatic saving is on.':'Save file once to enable automatic saving.');setWorkspace('vault');render();show('app');}
+    try {const bytes=await decryptBytes(state.box,p);let data=JSON.parse(dec.decode(bytes));if(!Array.isArray(data.entries))throw Error();let recovered=false;
+      try{const saved=await getBrowserAutosave(state.vaultId);if(saved&&saved.savedAt>(state.box.savedAt||0)){const savedBox=JSON.parse(saved.text),savedData=JSON.parse(dec.decode(await decryptBytes(savedBox,p)));if(Array.isArray(savedData.entries)){data=savedData;recovered=true;}}}catch{}
+      state.entries=data.entries.map(entry=>{if(entry.protected)return entry;const {passcode,recoveryKeys,...clean}=entry;return clean;});state.authenticators=Array.isArray(data.authenticators)?data.authenticators:[];state.siteIcons={...(data.siteIcons||{})};for(const entry of state.entries){const key=siteIconKey(entry.url);if(key&&entry.logoImage&&!state.siteIcons[key])state.siteIcons[key]=entry.logoImage;}state.vaultPassword=p;setSaveStatus(recovered?'Recovered the latest browser autosave.':'Autosaving changes in this browser.');setWorkspace('vault');render();show('app');}
     catch{$('unlockError').textContent='Could not unlock this vault. Check the password and try again.';}
   }
   function saveFile() {
@@ -121,8 +126,12 @@
   }
   function setSaveStatus(text){const status=$('saveStatus');if(status)status.textContent=text;}
   async function writeVaultHandle(text){const writable=await vaultHandle.createWritable();await writable.write(text);await writable.close();setSaveStatus('All changes saved.');}
-  function scheduleAutosave(){if(!state.vaultPassword||!vaultHandle)return;clearTimeout(autosaveTimer);setSaveStatus('Saving…');autosaveTimer=setTimeout(()=>{autosaveQueue=autosaveQueue.then(async()=>{if(!state.vaultPassword||!vaultHandle)return;const text=await sealVault(state.vaultPassword);await writeVaultHandle(text);}).catch(()=>setSaveStatus('Save failed. Use Save file to retry.'));},350);}
-  function lock() { stopAuthTicker();state.entries=[];state.authenticators=[];state.vaultPassword=null;state.box=null;setWorkspace('vault');show('welcome');render(); }
+  function scheduleAutosave(){if(!state.vaultPassword||!state.vaultId)return;clearTimeout(autosaveTimer);setSaveStatus('Saving…');autosaveTimer=setTimeout(()=>{autosaveQueue=autosaveQueue.then(async()=>{if(!state.vaultPassword||!state.vaultId)return;const vaultId=state.vaultId,password=state.vaultPassword,handle=vaultHandle,text=await sealVault(password);if(state.vaultId!==vaultId||!state.vaultPassword)return;const savedAt=JSON.parse(text).savedAt;let browserSaved=false,fileSaved=false;
+      try{await putBrowserAutosave(vaultId,text,savedAt);browserSaved=true;}catch{}
+      if(handle&&vaultHandle===handle){try{await writeVaultHandle(text);fileSaved=true;}catch{}}
+      setSaveStatus(fileSaved?'Saved to vault file and this browser.':browserSaved?'Autosaved in this browser. Use Save file to update the source vault.':'Autosave storage is unavailable. Use Save file to keep these changes.');
+    }).catch(()=>setSaveStatus('Autosave failed. Use Save file to keep these changes.'));},350);}
+  function lock() { stopAuthTicker();clearTimeout(autosaveTimer);state.entries=[];state.authenticators=[];state.siteIcons={};state.vaultPassword=null;state.vaultId=null;state.box=null;setWorkspace('vault');show('welcome');render(); }
   function render() {
     const q=$('search').value.trim().toLowerCase(), items=$('items'); items.replaceChildren();
     const entries=state.entries.filter(x=>(x.title||'').toLowerCase().includes(q)||(x.username||'').toLowerCase().includes(q)||(x.emails||[x.email,x.recoveryEmail].filter(Boolean)).some(email=>email.toLowerCase().includes(q))||(x.accountName||'').toLowerCase().includes(q)||(x.siteName||'').toLowerCase().includes(q));
@@ -223,7 +232,8 @@
     } catch(error){stopQrCamera();$('qrError').textContent=error.message||'Could not start the camera. Check browser camera permission.';}
   }
   function logoUrl(entry) {
-    if(typeof entry.logoImage==='string'&&entry.logoImage.startsWith('data:image/'))return entry.logoImage;
+    if(!entry.noSiteIcon&&typeof entry.logoImage==='string'&&entry.logoImage.startsWith('data:image/'))return entry.logoImage;
+    const key=siteIconKey(entry.url)||entry.siteKey||'';if(!entry.noSiteIcon&&key&&state.siteIcons[key])return state.siteIcons[key];
     const custom=(entry.logoUrl||'').trim();
     if(custom){try{const u=new URL(custom);if(u.protocol==='https:')return u.href;}catch{}}
     let domain='';
@@ -231,13 +241,16 @@
     if(!domain)domain=providerDomains[entry.subcategory]||'';
     return domain?`https://${domain}/favicon.ico`:'';
   }
+  function siteIconKey(value) {
+    try {const host=new URL(value).hostname.toLowerCase().replace(/^www\./,'');if(['gmail.com','googlemail.com','mail.google.com','accounts.google.com'].includes(host))return 'gmail.com';return host;}catch{return '';}
+  }
   function updateSubcategoryOptions() {
     const category=$('category').value.trim().toLowerCase();
     const list=$('subcategoryOptions');list.replaceChildren();
     const key=category==='emails'?'Email':category==='email'?'Email':category==='online accounts'?'Online Accounts':'';
     for(const value of subcategoryOptions[key]||[]){const option=document.createElement('option');option.value=value;list.append(option);}
   }
-  function resetForm() { $('itemForm').reset();$('entryId').value='';$('emailFields').replaceChildren();addEmail();$('imagePreview').replaceChildren();$('imagePreview').dataset.image='';$('logoImagePreview').replaceChildren();$('logoImagePreview').dataset.image='';$('customFields').replaceChildren();$('secondFields').hidden=true;$('secondPassword').required=false;$('deleteItem').hidden=true;$('dialogTitle').textContent='Add an item';$('copyFeedback').textContent='';state.editingProtected=false;state.revealedPassword=false;$('password').type='password';$('togglePassword').textContent='Show password'; }
+  function resetForm() { $('itemForm').reset();$('entryId').value='';$('emailFields').replaceChildren();addEmail();$('imagePreview').replaceChildren();$('imagePreview').dataset.image='';$('logoImagePreview').replaceChildren();$('logoImagePreview').dataset.image='';$('logoImagePreview').dataset.noSiteIcon='false';$('customFields').replaceChildren();$('secondFields').hidden=true;$('secondPassword').required=false;$('deleteItem').hidden=true;$('dialogTitle').textContent='Add an item';$('copyFeedback').textContent='';state.editingProtected=false;state.revealedPassword=false;$('password').type='password';$('togglePassword').textContent='Show password'; }
   function addCustomField(name='',value='') {
     const row=document.createElement('div');row.className='customrow';
     const label=document.createElement('input');label.type='text';label.maxLength=80;label.placeholder='Field name';label.setAttribute('aria-label','Additional field name');label.value=name;
@@ -251,7 +264,7 @@
   function newEntry(){resetForm();$('itemDialog').showModal();$('title').focus();}
   function putEntryInForm(entry, payload) {
     $('imagePreview').replaceChildren();$('imagePreview').dataset.image=payload.image||'';
-    $('logoImagePreview').replaceChildren();$('logoImagePreview').dataset.image=payload.logoImage||entry.logoImage||'';if($('logoImagePreview').dataset.image){const img=document.createElement('img');img.src=$('logoImagePreview').dataset.image;img.alt='Custom site icon preview';$('logoImagePreview').append(img);}
+    $('logoImagePreview').replaceChildren();$('logoImagePreview').dataset.noSiteIcon=String(!!(payload.noSiteIcon||entry.noSiteIcon));const key=siteIconKey(payload.url||entry.url)||entry.siteKey||'';$('logoImagePreview').dataset.image=payload.logoImage||entry.logoImage||(!entry.noSiteIcon?state.siteIcons[key]:'')||'';if($('logoImagePreview').dataset.image){const img=document.createElement('img');img.src=$('logoImagePreview').dataset.image;img.alt='Custom site icon preview';$('logoImagePreview').append(img);}
     $('entryId').value=entry.id;$('title').value=payload.title||entry.title||'';$('accountName').value=payload.accountName||'';$('username').value=payload.username||'';$('password').value=payload.password||'';$('emailFields').replaceChildren();for(const email of payload.emails||[payload.email,payload.recoveryEmail].filter(Boolean))addEmail(email);if(!$('emailFields').children.length)addEmail();$('phone').value=payload.phone||'';$('url').value=payload.url||'';$('recoveryType').value=payload.recoveryType||'Recovery code';$('recoveryValue').value=payload.recoveryValue||payload.recoveryCodes||'';$('notes').value=payload.notes||'';
     for(const field of payload.customFields||[]) addCustomField(field.name||'',field.value||'');
     $('secondLayer').checked=!!entry.protected;$('secondFields').hidden=true;$('secondPassword').required=false;$('dialogTitle').textContent='Edit item';$('deleteItem').hidden=false;
@@ -273,12 +286,12 @@
     try {const response=await fetch(`https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(accountUrl.href)}&sz=128`);if(response.ok){const blob=await response.blob();savedLogo=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>resolve(savedLogo);reader.readAsDataURL(blob);});}}catch{}
     const file=$('image').files[0];let image=$('imagePreview').dataset.image||'';
     if(file){if(!file.type.startsWith('image/')){alert('Choose an image file.');return;}if(file.size>8*1024*1024){alert('Images must be 8 MB or smaller.');return;}image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(file);});}
-    const logoImage=$('logoImagePreview').dataset.image||'';
-    const payload={id,title:$('title').value.trim()||siteName,siteName,logoUrl:savedLogo,logoImage,accountName:$('accountName').value,username:$('username').value,password:$('password').value,emails:[...$('emailFields').querySelectorAll('input')].map(input=>input.value.trim()).filter(Boolean),phone:$('phone').value,recoveryType:$('recoveryType').value,recoveryValue:$('recoveryValue').value,url:accountUrl.href,notes:$('notes').value,image,customFields:[...$('customFields').querySelectorAll('.customrow')].map(row=>({name:row.children[0].value.trim(),value:row.children[1].value})).filter(field=>field.name||field.value)};
+    const siteKey=siteIconKey(accountUrl.href),noSiteIcon=$('logoImagePreview').dataset.noSiteIcon==='true';const logoImage=noSiteIcon?'':($('logoImagePreview').dataset.image||state.siteIcons[siteKey]||'');if(logoImage)state.siteIcons[siteKey]=logoImage;
+    const payload={id,title:$('title').value.trim()||siteName,siteName,siteKey,logoUrl:savedLogo,logoImage,noSiteIcon,accountName:$('accountName').value,username:$('username').value,password:$('password').value,emails:[...$('emailFields').querySelectorAll('input')].map(input=>input.value.trim()).filter(Boolean),phone:$('phone').value,recoveryType:$('recoveryType').value,recoveryValue:$('recoveryValue').value,url:accountUrl.href,notes:$('notes').value,image,customFields:[...$('customFields').querySelectorAll('.customrow')].map(row=>({name:row.children[0].value.trim(),value:row.children[1].value})).filter(field=>field.name||field.value)};
     const protectedItem=$('secondLayer').checked;let entry;
     if(protectedItem){const pw=$('secondPassword').value;
       if(!pw){$('secondFields').hidden=false;$('secondPassword').required=true;$('secondPassword').focus();alert('Enter the second password to encrypt this item.');return;}
-      const box=await encryptBytes(enc.encode(JSON.stringify(payload)),pw);entry={id,title:payload.title,logoImage:payload.logoImage,protected:true,protectedBox:box};
+      const box=await encryptBytes(enc.encode(JSON.stringify(payload)),pw);entry={id,title:payload.title,siteKey:payload.siteKey,logoImage:payload.logoImage,noSiteIcon:payload.noSiteIcon,protected:true,protectedBox:box};
     } else entry={...payload,protected:false};
     const at=state.entries.findIndex(x=>x.id===id);if(at>=0)state.entries[at]=entry;else state.entries.push(entry);$('imagePreview').dataset.image='';$('itemDialog').close();render();scheduleAutosave();
   }
@@ -298,10 +311,10 @@
   $('deleteAuthenticator').addEventListener('click',()=>{const id=$('authId').value;if(confirm('Delete this authenticator account?')){state.authenticators=state.authenticators.filter(x=>x.id!==id);$('authenticatorDialog').close();renderAuthenticators();scheduleAutosave();}});
   $('toggleAuthSecret').addEventListener('click',()=>{$('authSecret').type=$('authSecret').type==='password'?'text':'password';$('toggleAuthSecret').textContent=$('authSecret').type==='password'?'Show secret':'Hide secret';});
   $('startQrScan').addEventListener('click',startQrCamera);$('stopQrScan').addEventListener('click',stopQrCamera);$('closeQrScan').addEventListener('click',()=>{stopQrCamera();$('qrScanDialog').close();});$('qrScanDialog').addEventListener('close',stopQrCamera);
-  $('cloudSetup').addEventListener('click',()=>$('cloudDialog').showModal());$('closeCloud').addEventListener('click',()=>$('cloudDialog').close());$('doneCloud').addEventListener('click',()=>$('cloudDialog').close());
+  $('readMe').addEventListener('click',()=>$('readMeDialog').showModal());$('closeReadMe').addEventListener('click',()=>$('readMeDialog').close());$('doneReadMe').addEventListener('click',()=>$('readMeDialog').close());
   $('openVaultUrl').addEventListener('click',()=>$('urlDialog').showModal());$('closeUrl').addEventListener('click',()=>$('urlDialog').close());$('cancelUrl').addEventListener('click',()=>$('urlDialog').close());$('urlForm').addEventListener('submit',fetchVaultByUrl);
   $('secondLayer').addEventListener('change',e=>{$('secondFields').hidden=!e.target.checked;$('secondPassword').required=e.target.checked;});$('image').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')||f.size>8*1024*1024){alert('Choose an image of 8 MB or smaller.');e.target.value='';return;}const r=new FileReader();r.onload=()=>{const img=document.createElement('img');img.src=r.result;$('imagePreview').replaceChildren(img);$('imagePreview').dataset.image=r.result;};r.readAsDataURL(f);});
-  $('logoImage').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')||f.type==='image/svg+xml'||f.size>4*1024*1024){alert('Choose a PNG, JPEG, GIF, WebP, or icon image up to 4 MB.');e.target.value='';return;}const r=new FileReader();r.onload=()=>{const img=document.createElement('img');img.src=r.result;img.alt='Custom site icon preview';$('logoImagePreview').replaceChildren(img);$('logoImagePreview').dataset.image=r.result;};r.readAsDataURL(f);});$('clearLogoImage').addEventListener('click',()=>{$('logoImage').value='';$('logoImagePreview').replaceChildren();$('logoImagePreview').dataset.image='';});
+  $('logoImage').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')||f.type==='image/svg+xml'||f.size>4*1024*1024){alert('Choose a PNG, JPEG, GIF, WebP, or icon image up to 4 MB.');e.target.value='';return;}const r=new FileReader();r.onload=()=>{const img=document.createElement('img');img.src=r.result;img.alt='Custom site icon preview';$('logoImagePreview').replaceChildren(img);$('logoImagePreview').dataset.image=r.result;$('logoImagePreview').dataset.noSiteIcon='false';};r.readAsDataURL(f);});$('clearLogoImage').addEventListener('click',()=>{$('logoImage').value='';$('logoImagePreview').replaceChildren();$('logoImagePreview').dataset.image='';$('logoImagePreview').dataset.noSiteIcon='true';});
   $('togglePassword').addEventListener('click',()=>{$('password').type=$('password').type==='password'?'text':'password';$('togglePassword').textContent=$('password').type==='password'?'Show password':'Hide password';});$('protectedForm').addEventListener('submit',openProtected);$('closeProtected').addEventListener('click',()=>$('protectedDialog').close());
   $('copyPassword').addEventListener('click',async()=>{const value=$('password').value;if(!value){$('copyFeedback').textContent='No password to copy';return;}try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);else throw Error('Clipboard API unavailable');$('copyFeedback').textContent='Copied';}catch{const helper=document.createElement('textarea');helper.value=value;helper.setAttribute('readonly','');helper.style.position='fixed';helper.style.opacity='0';document.body.append(helper);helper.select();const copied=document.execCommand('copy');helper.remove();$('copyFeedback').textContent=copied?'Copied':'Copy unavailable';}setTimeout(()=>$('copyFeedback').textContent='',1800);});
   if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('./sw.js').catch(()=>{});

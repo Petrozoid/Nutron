@@ -1,32 +1,58 @@
-𝑾𝒉𝒂𝒕'𝒔 𝒏𝒆𝒘
+# Nutron Release Notes
 
+## Nutron v1.2.3
 
+- Replaced the **Cloud & Box setup** button with an in-app **Read Me** guide.
+- Added clear descriptions of local and remote vault behavior, autosave and cloud upload limits, Authenticator features, encryption, safe-use practices, and prototype limitations.
 
+## Nutron v1.2.2
 
+- Remembered manually selected site icons in the encrypted vault and reused them automatically for other entries on the same website, including additional Gmail accounts.
+- Remote vault edits continue to autosave in the current browser. Updating the copy stored in a cloud provider still requires **Save file** and uploading the new file; automatic cloud write-back needs provider-specific sign-in and write access.
 
+## Nutron v1.2.1
 
+- Consolidated the combined release-note documents into this file and removed the duplicate documents from the package.
 
-* Added a Cloudflare Worker option so the GitHub Pages app can load public Google Drive, Box, and MediaFire share links without browser CORS access.
+## Nutron v1.2.0
 
+- Added encrypted browser autosave for local and remote vaults in browsers with IndexedDB.
+- Restores the latest browser autosave when the same vault is reopened in that browser.
+- Continues direct file autosave when the browser supports writable file access; use **Save file** to update remote cloud copies.
 
+## Nutron v1.1.9
 
-* Added a browser setting for the deployed Worker URL and a dashboard deployment guide.
-
-
-## Nutron v1.1.6
-
-- Built the deployed Cloudflare Worker address into the app so Launch web vault no longer asks users to enter it.
-- Removed the Worker address setting from the Launch web vault dialog.
-
-## Nutron v1.1.7
-
-- Removed the Worker address from the user-facing deployment guide. Launch web vault continues to use the built-in address automatically.
+- Added a default browser-tab favicon and installed-app icon using only the N inside the shield.
 
 ## Nutron v1.1.8
 
 - Added a bundled jsQR decoder fallback for camera scanning and QR image import when the browser does not support `BarcodeDetector`.
 - Kept the native `BarcodeDetector` path where the browser supports QR codes.
 
-## Nutron v1.1.9
+## Nutron v1.1.7
 
-- Added a default browser-tab favicon and installed-app icon using only the N inside the shield.
+- Removed the Worker address from the user-facing deployment guide. **Launch web vault** continues to use the built-in address automatically.
+
+## Nutron v1.1.6
+
+- Built the deployed Cloudflare Worker address into the app so **Launch web vault** no longer asks users to enter it.
+- Removed the Worker address setting from the **Launch web vault** dialog.
+
+## Nutron v1.1.5
+
+- Added a Cloudflare Worker option so the GitHub Pages app can load public Google Drive, Box, and MediaFire share links without browser CORS access.
+- Added a browser setting for the deployed Worker URL and a dashboard deployment guide.
+
+## Nutron v1.1.4
+
+- Added a local server download relay for public Google Drive, Box, and MediaFire share links, avoiding browser CORS blocks when Nutron is run locally.
+- Added clearer errors for links that require sign-in, permissions, or resolve to a preview page instead of a vault download.
+
+## Nutron v1.1.3
+
+- Added an optional custom site icon image for each vault entry. The selected icon is stored inside the encrypted vault and displayed on the entry card.
+
+## Nutron v1.1.2
+
+- Automatically encrypts and saves entry and authenticator changes to a local vault opened or saved through a browser with writable file access.
+- Keeps **Save file** available for remote vaults and browsers without writable file access.
