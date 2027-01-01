@@ -1,5 +1,13 @@
 # Nutron Release Notes
 
+## Nutron v1.2.9
+
+- Sorted Authenticator entries alphabetically by issuer or website name, with account name as a tie-breaker. Search results keep the same order.
+
+## Nutron v1.2.8
+
+- Sorted vault item cards alphabetically by displayed entry name, case-insensitively; search results keep the same order.
+
 ## Nutron v1.2.7
 
 - Added an optional second account-password field to entry forms, with its own show and copy controls. This is separate from the optional second-password encryption layer.
