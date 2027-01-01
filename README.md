@@ -5,6 +5,7 @@ Nutron is a local-first password vault prototype for Windows and mobile. It stor
 ## Features
 
 - Save usernames, passwords, multiple email addresses, phone numbers, website links, recovery codes or keys, passphrases, notes, images, and custom fields.
+- Add an optional second account-password field for services that require two sign-in passwords. This account field is separate from the extra password layer that encrypts an item.
 - Nutron tries to retrieve a website icon automatically. If it cannot, manually add one; Nutron stores it in the encrypted vault and reuses it for entries on the same website, including additional Gmail accounts.
 - Add an optional second password layer to individual entries. Their titles remain visible after the main vault is unlocked.
 - Use the built-in Authenticator to create rotating TOTP codes from a Base32 secret, an `otpauth://totp` URI, a camera-scanned QR code, or a QR image. Search saved authenticator entries by account name or issuer. It supports six- or eight-digit codes, SHA-1/SHA-256/SHA-512, and configurable periods from 10 to 300 seconds.

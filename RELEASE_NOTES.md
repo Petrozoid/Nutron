@@ -1,5 +1,9 @@
 # Nutron Release Notes
 
+## Nutron v1.2.7
+
+- Added an optional second account-password field to entry forms, with its own show and copy controls. This is separate from the optional second-password encryption layer.
+
 ## Nutron v1.2.6
 
 - Added an Authenticator search field that filters saved accounts by account name or issuer.

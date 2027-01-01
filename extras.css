@@ -4,7 +4,7 @@ select{width:100%;border:1px solid var(--line);border-radius:8px;background:#0c1
 .brandicon{width:100%;height:100%;object-fit:contain;border-radius:inherit;background:#fff;padding:3px}
 .privacyhint{border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:12px;line-height:1.55}
 dialog#readMeDialog{width:min(760px,calc(100vw - 28px));max-height:min(88vh,900px);overflow-y:auto}.readmecontent{color:var(--muted);font-size:13px;line-height:1.65}.readmecontent h3{margin:20px 0 6px;color:var(--ink);font-size:15px}.readmecontent p{margin:8px 0}.readmecontent ul{padding-left:22px;margin:7px 0}.readmecontent li{margin:0 0 6px}.readmecontent strong{color:var(--ink)}
-.passwordactions{display:flex;align-items:center;gap:14px;min-height:26px}.passwordactions #copyFeedback{font-size:11px;color:var(--accent)}
+.addpasswordbutton{margin:8px 0 4px}.passwordactions{display:flex;align-items:center;gap:14px;min-height:26px}.passwordactions #copyFeedback,.passwordactions #accountPassword2Feedback{font-size:11px;color:var(--accent)}
 .emailhead{display:flex;align-items:center;justify-content:space-between;margin-top:8px}.emailhead label{margin-bottom:8px}.emailhead .textbutton{margin:0 0 8px}.emailfields{display:grid;gap:8px;margin-bottom:12px}.emailrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.emailrow input{min-width:0}
 :root{--bg:#08060d;--panel:#14101d;--panel2:#21182d;--ink:#f7f3fa;--muted:#b2a7bd;--accent:#c084fc;--line:#382b46;--red:#ff9ea9}
 body{background:radial-gradient(ellipse at 74% 3%,#321342 0,transparent 37%),radial-gradient(ellipse at 12% 90%,#1d1030 0,transparent 34%),var(--bg)}
