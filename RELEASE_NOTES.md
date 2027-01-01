@@ -1,5 +1,10 @@
 # Nutron Release Notes
 
+## Nutron v1.3.1
+
+- Added repeatable recovery-information type/value pairs with an **Add recovery information** button. Existing single-pair vault entries still open.
+- Cleared entry-specific custom and recovery fields when opening another entry, preventing fields from one account appearing in another.
+
 ## Nutron v1.2.9
 
 - Sorted Authenticator entries alphabetically by issuer or website name, with account name as a tie-breaker. Search results keep the same order.

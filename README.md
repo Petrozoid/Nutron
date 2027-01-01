@@ -5,7 +5,7 @@ Nutron is a local-first password vault prototype for Windows and mobile. It stor
 ## Features
 
 - Vault entries are automatically sorted alphabetically by their displayed name, regardless of capitalization. Search results use the same order.
-- Save usernames, passwords, multiple email addresses, phone numbers, website links, recovery codes or keys, passphrases, notes, images, and custom fields.
+- Save usernames, passwords, multiple email addresses, phone numbers, website links, one or more recovery-information type/value pairs, notes, images, and custom fields. Recovery information and additional fields are saved only with the entry where you add them.
 - Add an optional second account-password field for services that require two sign-in passwords. This account field is separate from the extra password layer that encrypts an item.
 - Nutron tries to retrieve a website icon automatically. If it cannot, manually add one; Nutron stores it in the encrypted vault and reuses it for entries on the same website, including additional Gmail accounts.
 - Add an optional second password layer to individual entries. Their titles remain visible after the main vault is unlocked.
